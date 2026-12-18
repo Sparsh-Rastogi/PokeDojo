@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0.0",
+  "stamina": {
+    "max": 100,
+    "start": 100,
+    "acting_regen": 5,
+    "idle_regen": 20,
+    "rest_regen": 20,
+    "coef_base": 0.5,
+    "coef_divisor": 200.0
+  },
+  "battle": {
+    "turn_cap": 30,
+    "crit_chance": 0.05,
+    "crit_multiplier": 1.5,
+    "variance_min": 0.9,
+    "variance_max": 1.1,
+    "type_super_effective": 1.5,
+    "type_neutral": 1.0,
+    "type_not_very_effective": 0.5
+  },
+  "draft": {
+    "team_size": 2,
+    "num_players": 5,
+    "snake_order": [0, 1, 2, 3, 4, 4, 3, 2, 1, 0]
+  },
+  "tournament": {
+    "win_points": 1.0,
+    "draw_points": 0.5,
+    "loss_points": 0.0
+  },
+  "rewards": {
+    "hp_shaping_weight": 5.0,
+    "match_win": 10.0,
+    "match_loss": -10.0,
+    "match_draw": 0.0,
+    "tournament_win": 25.0,
+    "synergy_bonus": 0.0
+  }
+}

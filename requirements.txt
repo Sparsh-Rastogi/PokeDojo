@@ -1,0 +1,9 @@
+# Core game, CLI, heuristic bot, balance sim, and pure-Python RL trainer
+# require ZERO external packages (Python 3.10+ standard library only).
+
+# Optional: full MaskablePPO RL training pipeline (scripts/train_ppo.py)
+numpy>=1.24
+gymnasium>=0.29
+stable-baselines3>=2.3
+sb3-contrib>=2.3
+torch>=2.1
