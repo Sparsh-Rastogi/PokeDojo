@@ -1,19 +1,24 @@
-"""Snake draft manager for PokeDojo."""
+"""Snake draft manager for PokeDojo v3 (21-Pokemon pool, 3 per team)."""
 
 from __future__ import annotations
 
 from typing import List, Optional, Sequence
 
-from .actions import compute_draft_mask
+from .actions import TOTAL_ACTION_COUNT, compute_draft_mask
 from .config import GameData
 
 
 class DraftManager:
-    """Manages the 10-pick snake draft across 5 players from the 14-Pokemon pool."""
+    """Manages the 15-pick 3-round snake draft across 5 players from the 21-Pokemon pool."""
 
-    def __init__(self, data: GameData, snake_order: Optional[Sequence[int]] = None) -> None:
+    def __init__(
+        self,
+        data: GameData,
+        snake_order: Optional[Sequence[int]] = None,
+        num_players: Optional[int] = None,
+    ) -> None:
         self.data = data
-        self.num_players = data.config.draft.num_players
+        self.num_players = num_players if num_players is not None else data.config.draft.num_players
         self.team_size = data.config.draft.team_size
         self.snake_order = tuple(snake_order) if snake_order is not None else data.config.draft.snake_order
         self.reset()
@@ -22,7 +27,7 @@ class DraftManager:
         self.pick_index: int = 0
         self.picked_set: set[int] = set()
         self.picks: List[List[int]] = [[] for _ in range(self.num_players)]
-        self.pick_history: List[tuple[int, int]] = []  # (player_id, pokemon_id)
+        self.pick_history: List[tuple[int, int]] = []
 
     @property
     def done(self) -> bool:
@@ -38,13 +43,9 @@ class DraftManager:
     def available_ids(self) -> List[int]:
         return [p.id for p in self.data.pokemon if p.id not in self.picked_set]
 
-    @property
-    def unpicked_ids(self) -> List[int]:
-        return self.available_ids
-
     def action_mask(self) -> List[bool]:
         if self.done:
-            return [False] * 27
+            return [False] * TOTAL_ACTION_COUNT
         return compute_draft_mask(self.available_ids, self.data.pool_size)
 
     def make_pick(self, pokemon_id: int) -> int:

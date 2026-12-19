@@ -6,657 +6,237 @@
   <title>PokeDojo</title>
   <style>
     :root {
-      --bg: #f6f7f9;
-      --surface: #ffffff;
-      --border: #e3e6ec;
-      --text: #161a22;
-      --muted: #667085;
-      --accent: #2563eb;
-      --accent-soft: #eff6ff;
-      --hp-good: #16a34a;
-      --hp-mid: #d97706;
-      --hp-low: #dc2626;
-      --stam: #0284c7;
-      --radius: 10px;
+      --bg: #f6f7f9; --surface: #ffffff; --border: #e3e6ec; --text: #161a22; --muted: #667085;
+      --accent: #2563eb; --accent-soft: #eff6ff; --hp-good: #16a34a; --hp-mid: #d97706; --hp-low: #dc2626; --stam: #0284c7; --radius: 10px;
     }
-
     * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.45;
-    }
-
-    .wrap {
-      max-width: 980px;
-      margin: 0 auto;
-      padding: 20px 16px 40px;
-    }
-
-    header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 18px;
-      padding-bottom: 12px;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .brand {
-      font-size: 20px;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-    }
-    .brand span { color: var(--muted); font-weight: 400; font-size: 14px; margin-left: 8px; }
-
-    button {
-      font: inherit;
-      cursor: pointer;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--text);
-      border-radius: 8px;
-      padding: 8px 14px;
-      transition: border-color 0.12s, background 0.12s, transform 0.05s;
-    }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.45; }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 20px 16px 44px; }
+    header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+    .brand { font-size: 20px; font-weight: 700; }
+    .brand span { color: var(--muted); font-weight: 400; font-size: 13.5px; margin-left: 8px; }
+    button { font: inherit; cursor: pointer; border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 8px; padding: 7px 12px; }
     button:hover:not(:disabled) { border-color: #b7bfce; background: #fafbfc; }
-    button:active:not(:disabled) { transform: translateY(1px); }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
-    button.primary {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #fff;
-      font-weight: 600;
-    }
-    button.primary:hover:not(:disabled) { background: #1d4ed8; border-color: #1d4ed8; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    button.selected { background: var(--accent-soft); border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
     button.sm { padding: 5px 10px; font-size: 13px; }
-
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 16px;
-    }
-
-    .hidden { display: none !important; }
-    .muted { color: var(--muted); }
-    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-    .between { justify-content: space-between; }
-
-    /* Menu */
-    .menu-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: 14px;
-      margin-top: 12px;
-    }
-    .menu-card h2 { margin: 0 0 6px; font-size: 18px; }
-    .menu-card p { margin: 0 0 14px; font-size: 14px; color: var(--muted); }
-    select {
-      font: inherit;
-      padding: 8px 10px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: #fff;
-      color: var(--text);
-    }
-
-    /* Type badges */
-    .badge {
-      display: inline-block;
-      font-size: 11px;
-      font-weight: 600;
-      padding: 2px 7px;
-      border-radius: 999px;
-      border: 1px solid transparent;
-      text-transform: uppercase;
-      letter-spacing: 0.03em;
-    }
-    .t-Fire     { background: #fee2e2; color: #b91c1c; }
-    .t-Water    { background: #dbeafe; color: #1d4ed8; }
-    .t-Grass    { background: #dcfce7; color: #15803d; }
-    .t-Electric { background: #fef9c3; color: #a16207; }
-    .t-Ground   { background: #f3e8d2; color: #854d0e; }
-    .t-Poison   { background: #f3e8ff; color: #7e22ce; }
-    .t-Flying   { background: #e0f2fe; color: #0369a1; }
-    .t-Rock     { background: #e5e7eb; color: #374151; }
-    .t-Fighting { background: #ffedd5; color: #c2410c; }
-    .t-Ghost    { background: #ede9fe; color: #5b21b6; }
-    .t-Psychic  { background: #fce7f3; color: #be185d; }
-    .t-Normal   { background: #f3f4f6; color: #4b5563; }
-
-    /* Draft */
-    .snake-strip {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin: 10px 0 12px;
-      font-size: 12px;
-    }
-    .snake-pill {
-      padding: 3px 8px;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      background: #fff;
-      color: var(--muted);
-    }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; }
+    .hidden { display: none !important; } .muted { color: var(--muted); }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; } .between { justify-content: space-between; }
+    .menu-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-top: 12px; }
+    .menu-card h2 { margin: 0 0 6px; font-size: 18px; } .menu-card p { margin: 0 0 14px; font-size: 14px; color: var(--muted); }
+    select { font: inherit; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+    .badge { display: inline-block; font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 999px; text-transform: uppercase; }
+    .t-Fire { background: #fee2e2; color: #b91c1c; } .t-Water { background: #dbeafe; color: #1d4ed8; }
+    .t-Grass { background: #dcfce7; color: #15803d; } .t-Electric { background: #fef9c3; color: #a16207; }
+    .t-Ground { background: #f3e8d2; color: #854d0e; } .t-Poison { background: #f3e8ff; color: #7e22ce; }
+    .t-Flying { background: #e0f2fe; color: #0369a1; } .t-Rock { background: #e5e7eb; color: #374151; }
+    .t-Fighting { background: #ffedd5; color: #c2410c; } .t-Ghost { background: #ede9fe; color: #5b21b6; }
+    .t-Psychic { background: #fce7f3; color: #be185d; } .t-Normal { background: #f3f4f6; color: #4b5563; }
+    .st-tag { font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 4px; margin-left: 4px; }
+    .st-brn { background: #fee2e2; color: #b91c1c; } .st-psn { background: #f3e8ff; color: #7e22ce; }
+    .st-slp { background: #e0e7ff; color: #3730a3; } .st-shd { background: #dbeafe; color: #1e40af; }
+    .snake-strip { display: flex; flex-wrap: wrap; gap: 5px; margin: 10px 0 12px; font-size: 11.5px; }
+    .snake-pill { padding: 2px 7px; border-radius: 6px; border: 1px solid var(--border); background: #fff; color: var(--muted); }
     .snake-pill.done { background: #f1f5f9; text-decoration: line-through; }
-    .snake-pill.active {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #fff;
-      font-weight: 600;
-    }
-
-    .rosters {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-      gap: 8px;
-      margin-bottom: 14px;
-    }
-    .roster-box {
-      background: #fff;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 10px;
-      font-size: 13px;
-    }
+    .snake-pill.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    .rosters { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin-bottom: 14px; }
+    .roster-box { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; }
     .roster-box.me { border-color: var(--accent); background: var(--accent-soft); }
-    .roster-box .r-name { font-weight: 600; font-size: 12px; color: var(--muted); }
-
-    .pool-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-      gap: 10px;
-    }
-    .poke-draft {
-      text-align: left;
-      padding: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .poke-draft .p-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-    .poke-draft .p-name { font-weight: 700; font-size: 15px; }
-    .poke-draft .p-stats { font-size: 12px; color: var(--muted); }
-    .poke-draft .p-moves { font-size: 12px; color: #344054; display: flex; flex-direction: column; gap: 2px; }
-    .poke-draft .taken-tag { font-size: 11px; color: var(--muted); font-weight: 600; margin-top: 2px; }
-
-    /* Battle */
-    .battle-layout {
-      display: grid;
-      grid-template-columns: 1fr 290px;
-      gap: 14px;
-      align-items: start;
-    }
-    @media (max-width: 820px) {
-      .battle-layout { grid-template-columns: 1fr; }
-    }
-
-    .team-label {
-      font-size: 12px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--muted);
-      margin: 4px 0 6px;
-    }
-    .team-row {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
-      margin-bottom: 12px;
-    }
-    .unit-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 12px;
-    }
-    .unit-card.fainted { opacity: 0.5; background: #f3f4f6; }
-    .unit-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-    .unit-name { font-weight: 700; font-size: 15px; }
-    .unit-meta { font-size: 12px; color: var(--muted); margin-top: 6px; display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
-
-    .bar-row { display: flex; align-items: center; gap: 8px; font-size: 12px; margin-bottom: 4px; }
-    .bar-label { width: 32px; color: var(--muted); font-weight: 600; }
-    .bar {
-      flex: 1;
-      height: 8px;
-      background: #e5e7eb;
-      border-radius: 999px;
-      overflow: hidden;
-    }
-    .bar > span { display: block; height: 100%; transition: width 0.2s ease; }
-    .bar-val { width: 58px; text-align: right; font-variant-numeric: tabular-nums; font-size: 12px; }
-
-    .burn-tag {
-      font-size: 11px;
-      font-weight: 700;
-      color: #b91c1c;
-      background: #fee2e2;
-      padding: 1px 6px;
-      border-radius: 4px;
-    }
-
-    .actions-box { margin-top: 4px; }
-    .actor-group {
-      margin-bottom: 10px;
-      padding-bottom: 10px;
-      border-bottom: 1px solid var(--border);
-    }
+    .roster-box .r-name { font-weight: 600; font-size: 11.5px; color: var(--muted); }
+    .pool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(225px, 1fr)); gap: 10px; }
+    .poke-draft { text-align: left; padding: 11px; display: flex; flex-direction: column; gap: 5px; }
+    .poke-draft .p-head { display: flex; justify-content: space-between; align-items: center; }
+    .poke-draft .p-name { font-weight: 700; font-size: 14.5px; }
+    .poke-draft .p-stats, .poke-draft .p-moves { font-size: 11.5px; }
+    .battle-layout { display: grid; grid-template-columns: 1fr 290px; gap: 14px; align-items: start; }
+    @media (max-width: 880px) { .battle-layout { grid-template-columns: 1fr; } }
+    .team-label { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin: 4px 0 6px; }
+    .team-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    @media (max-width: 620px) { .team-row { grid-template-columns: 1fr; } }
+    .unit-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px; }
+    .unit-card.fainted { opacity: 0.45; background: #f3f4f6; }
+    .unit-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; flex-wrap: wrap; }
+    .unit-name { font-weight: 700; font-size: 14px; }
+    .unit-meta { font-size: 11.5px; color: var(--muted); margin-top: 5px; display: flex; justify-content: space-between; flex-wrap: wrap; }
+    .bar-row { display: flex; align-items: center; gap: 6px; font-size: 11.5px; margin-bottom: 3px; }
+    .bar-label { width: 28px; color: var(--muted); font-weight: 600; }
+    .bar { flex: 1; height: 7px; background: #e5e7eb; border-radius: 999px; overflow: hidden; }
+    .bar > span { display: block; height: 100%; }
+    .bar-val { width: 54px; text-align: right; font-variant-numeric: tabular-nums; font-size: 11px; }
+    .actor-group { margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
     .actor-group:last-of-type { border-bottom: none; padding-bottom: 4px; }
-    .actor-title { font-size: 13px; font-weight: 700; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
-    .move-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
-      gap: 6px;
-    }
-    .move-btn {
-      text-align: left;
-      padding: 8px 10px;
-      font-size: 12.5px;
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-    .move-btn .m-top { display: flex; justify-content: space-between; font-weight: 600; gap: 6px; }
-    .move-btn .m-sub { font-size: 11.5px; color: var(--muted); }
-    .eff-se { color: #15803d; font-weight: 700; }
-    .eff-nve { color: #b91c1c; font-weight: 600; }
-
-    .banner {
-      padding: 14px 16px;
-      border-radius: var(--radius);
-      border: 1px solid var(--border);
-      background: #f8fafc;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      margin-top: 10px;
-      flex-wrap: wrap;
-    }
-    .banner.win { background: #f0fdf4; border-color: #bbf7d0; }
-    .banner.lose { background: #fef2f2; border-color: #fecaca; }
+    .actor-title { font-size: 13px; font-weight: 700; margin-bottom: 6px; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .move-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+    .move-btn { text-align: left; padding: 7px 9px; font-size: 12px; display: flex; flex-direction: column; gap: 1px; }
+    .move-btn .m-top { display: flex; justify-content: space-between; font-weight: 600; }
+    .move-btn .m-sub { font-size: 11px; color: var(--muted); }
+    .eff-se { color: #15803d; font-weight: 700; } .eff-nve { color: #b91c1c; font-weight: 600; }
+    .exec-bar { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .banner { padding: 14px 16px; border-radius: var(--radius); border: 1px solid var(--border); background: #f8fafc; display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+    .banner.win { background: #f0fdf4; border-color: #bbf7d0; } .banner.lose { background: #fef2f2; border-color: #fecaca; }
     .banner h3 { margin: 0; font-size: 17px; }
-
-    .log-panel {
-      max-height: 520px;
-      overflow-y: auto;
-      font-size: 12.5px;
-    }
-    .log-panel h3 { margin: 0 0 8px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .log-panel { max-height: 580px; overflow-y: auto; font-size: 12px; }
     .log-round { margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px dashed var(--border); }
-    .log-round:last-child { border-bottom: none; }
-    .log-round strong { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 3px; }
-    .log-ev { padding: 1px 0; }
-    .log-ev.ko { color: #b91c1c; font-weight: 600; }
-    .log-ev.turn_cap { color: var(--accent); font-weight: 600; }
-
-    /* Tables */
-    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-    th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; }
-    th { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 600; }
+    .log-ev.ko { color: #b91c1c; font-weight: 600; } .log-ev.wake { color: #3730a3; } .log-ev.turn_cap { color: var(--accent); font-weight: 600; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
     tr.me td { background: var(--accent-soft); font-weight: 600; }
     .num { text-align: right; font-variant-numeric: tabular-nums; }
-
-    .error {
-      margin-bottom: 12px;
-      padding: 8px 12px;
-      border-radius: 8px;
-      background: #fef2f2;
-      border: 1px solid #fecaca;
-      color: #991b1b;
-      font-size: 13px;
-    }
+    .error { margin-bottom: 12px; padding: 8px 12px; border-radius: 8px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; font-size: 13px; }
   </style>
 </head>
 <body>
   <div class="wrap">
     <header>
-      <div class="brand">PokeDojo <span>2v2 RL Arena</span></div>
-      <div class="row">
-        <button id="btn-menu" class="sm hidden">New Game</button>
-      </div>
+      <div class="brand">PokeDojo <span>3v3 RL Arena · Local Python</span></div>
+      <button id="btn-menu" class="sm hidden">New Game</button>
     </header>
-
     <div id="error-box" class="error hidden"></div>
     <main id="app"></main>
   </div>
 
   <script>
     let STATE = null;
+    let QUEUED = [null, null, null];
     const app = document.getElementById("app");
     const errBox = document.getElementById("error-box");
     const btnMenu = document.getElementById("btn-menu");
 
-    function showError(msg) {
-      if (!msg) {
-        errBox.classList.add("hidden");
-        errBox.textContent = "";
-        return;
-      }
-      errBox.textContent = msg;
-      errBox.classList.remove("hidden");
+    function showError(msg) { errBox.textContent = msg || ""; errBox.classList.toggle("hidden", !msg); }
+    function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c])); }
+    function moveTag(m) {
+      const b = [];
+      if (m.category === "heal") b.push(`+${m.heal_amount} HP`);
+      else if (m.category === "shield") b.push("Shield 1r");
+      else if (m.category === "status") b.push(m.effects.sleep ? "Sleep 3r" : `Poison ${m.effects.poison.dot_damage}/r`);
+      else if (m.category === "aoe_attack") b.push(`${m.base_damage} AoE`);
+      else b.push(`${m.base_damage} dmg`);
+      b.push(m.type, `${m.stamina_cost} stm`);
+      if (m.cooldown > 0) b.push(`cd ${m.cooldown}`);
+      return b.join(" · ");
     }
-
+    function hpColor(pct) { return pct > 50 ? "var(--hp-good)" : pct > 25 ? "var(--hp-mid)" : "var(--hp-low)"; }
+    function syncQueue() {
+      QUEUED = [null, null, null];
+      if (!STATE || !STATE.battle || STATE.battle.done) return;
+      STATE.battle.own_team.forEach((p, slot) => { if (!p.alive || p.sleeping) QUEUED[slot] = 30; });
+    }
     async function api(path, body) {
       showError("");
       try {
-        const res = await fetch(path, body !== undefined
-          ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
-          : { method: "GET" }
-        );
+        const res = await fetch(path, body !== undefined ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Request failed");
         STATE = data;
+        if (path !== "/api/state") syncQueue();
         render();
-      } catch (err) {
-        showError(err.message);
-      }
+      } catch (e) { showError(e.message); }
     }
-
     btnMenu.addEventListener("click", () => api("/api/reset", {}));
+    function pickSlot(slot, idx) { QUEUED[slot] = idx; render(); }
 
-    function esc(str) {
-      return String(str).replace(/[&<>"']/g, s => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-      }[s]));
-    }
-
-    function moveTag(m) {
-      const bits = [];
-      if (m.category === "heal") bits.push(`+${m.heal_amount} HP`);
-      else if (m.category === "aoe_attack") bits.push(`${m.base_damage} AoE`);
-      else bits.push(`${m.base_damage} dmg`);
-      bits.push(`${m.stamina_cost} stm`);
-      if (m.cooldown > 0) bits.push(`cd ${m.cooldown}`);
-      if (m.effects?.lifesteal_ratio) bits.push("drain");
-      if (m.effects?.recoil_ratio) bits.push("recoil");
-      if (m.effects?.burn) bits.push("burn");
-      if (m.effects?.self_only) bits.push("self");
-      return bits.join(" · ");
-    }
-
-    function hpColor(pct) {
-      if (pct > 50) return "var(--hp-good)";
-      if (pct > 25) return "var(--hp-mid)";
-      return "var(--hp-low)";
+    function statusTags(p) {
+      let s = "";
+      if (p.burn) s += `<span class="st-tag st-brn">BRN ${p.burn.duration}</span>`;
+      if (p.poison) s += `<span class="st-tag st-psn">PSN ${p.poison.duration}</span>`;
+      if (p.sleeping) s += `<span class="st-tag st-slp">SLP ${p.sleep_turns}</span>`;
+      if (p.shield) s += `<span class="st-tag st-shd">SHD</span>`;
+      return s;
     }
 
     function renderMenu() {
-      const m = STATE.models || {};
-      const ready = Object.values(m).every(v => v === "available");
+      const m = STATE.models;
       app.innerHTML = `
         <div class="menu-grid">
           <div class="card menu-card">
-            <h2>Full Tournament</h2>
-            <p>Snake draft 2 Pokémon from 14 against Heuristic Bot, RL-Low, RL-Medium, and RL-Large. Then play a 10-match round-robin.</p>
+            <h2>Full Tournament (3v3)</h2>
+            <p>3-round snake draft from 21 Pokémon. All 3 Pokémon act each round in Speed order.</p>
             <button class="primary" onclick="api('/api/new', { mode: 'tournament' })">Start Tournament</button>
           </div>
           <div class="card menu-card">
-            <h2>Quick 2v2 Battle</h2>
-            <p>Pick one opponent, mini-draft 2 Pokémon each, and jump straight into a single 2v2 match.</p>
+            <h2>Quick 3v3 Battle</h2>
+            <p>Mini-draft 3 Pokémon each against a chosen AI.</p>
             <div class="row">
               <select id="quick-opp">
-                <option value="heuristic">Heuristic Bot</option>
+                <option value="heuristic" selected>Heuristic Bot</option>
                 <option value="random">Random Bot</option>
-                <option value="low">RL-Low (${m.low === "available" ? "trained" : "random"})</option>
-                <option value="medium">RL-Medium (${m.medium === "available" ? "trained" : "random"})</option>
-                <option value="large" selected>RL-Large (${m.large === "available" ? "trained" : "random"})</option>
+                <option value="low">RL-Low (${esc(m.low)})</option>
+                <option value="medium">RL-Medium (${esc(m.medium)})</option>
+                <option value="large">RL-Large (${esc(m.large)})</option>
               </select>
               <button class="primary" onclick="api('/api/new', { mode: 'quick', opponent: document.getElementById('quick-opp').value })">Play Quick Match</button>
             </div>
           </div>
-        </div>
-        <p class="muted" style="font-size:12.5px; margin-top:16px;">
-          ${ready ? "Trained RL checkpoints loaded for Low, Medium, and Large tiers." : "Some RL checkpoints missing; missing tiers fall back to random."}
-          Only 1 Pokémon acts per side each round · Turn cap: ${STATE.config.turn_cap} rounds · Stamina regen: +${STATE.config.acting_regen} acting / +${STATE.config.idle_regen} idle / +${STATE.config.rest_regen} Rest.
-        </p>
-      `;
+        </div>`;
     }
 
     function renderDraft() {
-      const d = STATE.draft;
-      const names = STATE.player_names;
+      const d = STATE.draft, names = STATE.player_names;
       const byId = Object.fromEntries(STATE.catalog.map(p => [p.id, p]));
-      const snakeHtml = d.snake_order.map((pid, idx) => {
-        const cls = idx < d.pick_index ? "done" : (idx === d.pick_index ? "active" : "");
-        const label = pid === 0 ? "You" : `P${pid + 1}`;
-        return `<span class="snake-pill ${cls}">${label}</span>`;
-      }).join("");
-
-      const rostersHtml = d.picks.map((team, pid) => {
-        const pickedNames = team.map(id => esc(byId[id].name)).join(", ") || "—";
-        return `
-          <div class="roster-box ${pid === 0 ? "me" : ""}">
-            <div class="r-name">${esc(names[pid])}</div>
-            <div>${pickedNames}</div>
-          </div>
-        `;
-      }).join("");
-
+      const snakeHtml = d.snake_order.map((pid, idx) => `<span class="snake-pill ${idx < d.pick_index ? "done" : (idx === d.pick_index ? "active" : "")}">${pid === 0 ? "You" : `P${pid + 1}`}</span>`).join("");
+      const rostersHtml = d.picks.map((t, pid) => `<div class="roster-box ${pid === 0 ? "me" : ""}"><div class="r-name">${esc(names[pid])}</div><div>${t.map(id => esc(byId[id].name)).join(", ") || "—"}</div></div>`).join("");
       const poolHtml = STATE.catalog.map(p => {
-        const owner = d.picked_by[String(p.id)];
-        const taken = owner !== undefined;
-        const canPick = !taken && d.current_player === 0;
-        const movesHtml = p.moves.map(m =>
-          `<div><strong>${esc(m.name)}</strong> <span class="muted">(${moveTag(m)})</span></div>`
-        ).join("");
-        const se = p.super_effective_vs.length ? `SE: ${p.super_effective_vs.join(", ")}` : "SE: —";
-        return `
-          <button class="poke-draft" ${canPick ? "" : "disabled"} onclick="api('/api/draft', { pokemon_id: ${p.id} })">
-            <div class="p-head">
-              <span class="p-name">${esc(p.name)}</span>
-              <span class="badge t-${esc(p.type)}">${esc(p.type)}</span>
-            </div>
-            <div class="p-stats">HP ${p.hp} · SPD ${p.speed} · ${esc(se)}</div>
-            <div class="p-moves">${movesHtml}</div>
-            ${taken ? `<div class="taken-tag">Drafted by ${esc(names[owner])}</div>` : ""}
-          </button>
-        `;
+        const owner = d.picked_by[String(p.id)], canPick = owner === undefined && d.current_player === 0;
+        return `<button class="poke-draft" ${canPick ? "" : "disabled"} onclick="api('/api/draft', { pokemon_id: ${p.id} })">
+          <div class="p-head"><span class="p-name">${esc(p.name)}</span><span class="badge t-${esc(p.type)}">${esc(p.type)}</span></div>
+          <div class="p-stats muted">HP ${p.hp} · SPD ${p.speed}</div>
+          <div class="p-moves">${p.moves.map(m => `<div><strong>${esc(m.name)}</strong> <span class="muted">(${moveTag(m)})</span></div>`).join("")}</div>
+          ${owner !== undefined ? `<div class="muted" style="font-size:11px;">Drafted by ${esc(names[owner])}</div>` : ""}
+        </button>`;
       }).join("");
-
-      app.innerHTML = `
-        <div class="row between" style="margin-bottom:4px;">
-          <div>
-            <strong>Snake Draft</strong>
-            <span class="muted" style="margin-left:8px;">Pick ${Math.min(d.pick_index + 1, d.total_picks)}/${d.total_picks}</span>
-          </div>
-          <span class="muted">${d.current_player === 0 ? "Your turn — click a Pokémon to draft." : "Waiting..."}</span>
-        </div>
-        <div class="snake-strip">${snakeHtml}</div>
-        <div class="rosters">${rostersHtml}</div>
-        <div class="pool-grid">${poolHtml}</div>
-      `;
+      app.innerHTML = `<div class="row between"><strong>Snake Draft · Pick ${Math.min(d.pick_index + 1, d.total_picks)}/${d.total_picks}</strong><span class="muted">${d.current_player === 0 ? "Your turn" : "Waiting…"}</span></div><div class="snake-strip">${snakeHtml}</div><div class="rosters">${rostersHtml}</div><div class="pool-grid">${poolHtml}</div>`;
     }
 
     function renderUnit(p) {
-      const stamPct = Math.round((p.stamina / p.max_stamina) * 100);
-      const cds = p.moves.map((m, i) => p.cooldowns[i] > 0 ? `${m.name}: CD ${p.cooldowns[i]}` : null).filter(Boolean);
-      return `
-        <div class="unit-card ${p.alive ? "" : "fainted"}">
-          <div class="unit-head">
-            <div>
-              <span class="unit-name">${esc(p.name)}</span>
-              ${p.burn ? `<span class="burn-tag">BRN ${p.burn.duration}</span>` : ""}
-            </div>
-            <span class="badge t-${esc(p.type)}">${esc(p.type)}</span>
-          </div>
-          ${p.alive ? `
-            <div class="bar-row">
-              <span class="bar-label">HP</span>
-              <div class="bar"><span style="width:${p.hp_pct}%; background:${hpColor(p.hp_pct)};"></span></div>
-              <span class="bar-val">${p.hp}/${p.max_hp}</span>
-            </div>
-            <div class="bar-row">
-              <span class="bar-label">STM</span>
-              <div class="bar"><span style="width:${stamPct}%; background:var(--stam);"></span></div>
-              <span class="bar-val">${p.stamina}/${p.max_stamina}</span>
-            </div>
-            <div class="unit-meta">
-              <span>SPD ${p.speed}</span>
-              <span>${cds.length ? esc(cds.join(" · ")) : "All moves ready"}</span>
-            </div>
-          ` : `<div class="muted" style="font-size:13px; margin-top:4px;">Fainted</div>`}
-        </div>
-      `;
+      const stPct = Math.round((p.stamina / p.max_stamina) * 100);
+      const cds = p.moves.map((m, i) => p.cooldowns[i] > 0 ? `${m.name}: ${p.cooldowns[i]}` : null).filter(Boolean);
+      return `<div class="unit-card ${p.alive ? "" : "fainted"}">
+        <div class="unit-head"><div><span class="unit-name">${esc(p.name)}</span>${statusTags(p)}</div><span class="badge t-${esc(p.type)}">${esc(p.type)}</span></div>
+        ${p.alive ? `<div class="bar-row"><span class="bar-label">HP</span><div class="bar"><span style="width:${p.hp_pct}%; background:${hpColor(p.hp_pct)};"></span></div><span class="bar-val">${p.hp}/${p.max_hp}</span></div>
+          <div class="bar-row"><span class="bar-label">STM</span><div class="bar"><span style="width:${stPct}%; background:var(--stam);"></span></div><span class="bar-val">${p.stamina}/${p.max_stamina}</span></div>
+          <div class="unit-meta"><span>SPD ${p.speed}</span><span>${cds.length ? `CD: ${esc(cds.join(", "))}` : "Ready"}</span></div>` : `<div class="muted" style="font-size:12.5px;">Fainted</div>`}
+      </div>`;
     }
 
     function renderBattle() {
-      const b = STATE.battle;
-      const t = STATE.tournament;
-      const matchBadge = STATE.mode === "tournament" && t
-        ? `Match ${Math.min(t.matches_played + (b.done ? 0 : 1), t.total_matches)}/${t.total_matches} · `
-        : "";
-
+      const b = STATE.battle, t = STATE.tournament;
       let controlsHtml = "";
       if (b.done) {
         const o = b.outcome;
-        const bCls = o.human_won === true ? "win" : (o.human_won === false ? "lose" : "");
-        const nextBtn = STATE.mode === "tournament"
-          ? `<button class="primary" onclick="api('/api/tournament/next', {})">${t && t.matches_played >= t.total_matches ? "View Standings" : "Next Match"}</button>`
+        const btn = STATE.mode === "tournament"
+          ? `<button class="primary" onclick="api('/api/tournament/next', {})">${t.matches_played >= t.total_matches ? "View Standings" : "Next Match"}</button>`
           : `<button class="primary" onclick="api('/api/reset', {})">Play Again</button>`;
-        controlsHtml = `
-          <div class="banner ${bCls}">
-            <div>
-              <h3>${esc(o.label)}</h3>
-              <div class="muted" style="font-size:13px;">${o.rounds} rounds · HP% ${o.own_hp_pct}% vs ${o.opp_hp_pct}%</div>
-            </div>
-            ${nextBtn}
-          </div>
-        `;
+        controlsHtml = `<div class="banner ${o.human_won === true ? "win" : (o.human_won === false ? "lose" : "")}"><div><h3>${esc(o.label)}</h3><div class="muted">${o.rounds}r · HP% ${o.own_hp_pct}% vs ${o.opp_hp_pct}%</div></div>${btn}</div>`;
       } else {
-        const byActor = { 0: [], 1: [] };
-        let restAction = null;
-        for (const a of b.legal_actions) {
-          if (a.is_rest) restAction = a;
-          else byActor[a.actor_slot].push(a);
-        }
-
-        const groupsHtml = [0, 1].map(slot => {
-          const actor = b.own_team[slot];
-          const actions = byActor[slot];
+        const groups = b.own_team.map((actor, slot) => {
           if (!actor.alive) return "";
-          const btns = actions.map(a => {
+          if (actor.sleeping) return `<div class="actor-group"><div class="actor-title"><span>${esc(actor.name)}</span><span class="st-tag st-slp">Asleep (${actor.sleep_turns}r)</span></div></div>`;
+          const btns = b.slot_actions[slot].map(a => {
+            const sel = QUEUED[slot] === a.action_index ? "selected" : "";
+            if (a.is_rest) return `<button class="move-btn ${sel}" onclick="pickSlot(${slot}, ${a.action_index})"><div class="m-top"><span>Rest</span></div><div class="m-sub">+${STATE.config.rest_regen} stamina</div></button>`;
             const m = actor.moves[a.move_slot];
-            let effHtml = "";
-            if (a.type_mod !== null && a.type_mod > 1.01) effHtml = `<span class="eff-se">SE ×1.5</span>`;
-            else if (a.type_mod !== null && a.type_mod < 0.99) effHtml = `<span class="eff-nve">NVE ×0.5</span>`;
-            const targetBit = `→ ${esc(a.target_name)}`;
-            return `
-              <button class="move-btn" onclick="api('/api/battle/action', { action_index: ${a.action_index} })">
-                <div class="m-top">
-                  <span>${esc(m.name)}</span>
-                  ${effHtml}
-                </div>
-                <div class="m-sub">${targetBit}</div>
-                <div class="m-sub">${moveTag(m)}</div>
-              </button>
-            `;
+            const eff = a.type_mod !== null ? (a.type_mod > 1.01 ? `<span class="eff-se">SE ×1.5</span>` : a.type_mod < 0.99 ? `<span class="eff-nve">NVE ×0.5</span>` : "") : "";
+            return `<button class="move-btn ${sel}" onclick="pickSlot(${slot}, ${a.action_index})"><div class="m-top"><span>${esc(m.name)}</span>${eff}</div><div class="m-sub">→ ${esc(a.target_name)}</div><div class="m-sub">${moveTag(m)}</div></button>`;
           }).join("");
-          return `
-            <div class="actor-group">
-              <div class="actor-title">
-                <span>${esc(actor.name)}</span>
-                <span class="badge t-${esc(actor.type)}">${esc(actor.type)}</span>
-                <span class="muted" style="font-weight:400; font-size:12px;">STM ${actor.stamina}</span>
-              </div>
-              <div class="move-grid">${btns || `<span class="muted" style="font-size:12.5px;">No usable moves this round.</span>`}</div>
-            </div>
-          `;
+          return `<div class="actor-group"><div class="actor-title"><span>${esc(actor.name)}</span><span class="badge t-${esc(actor.type)}">${esc(actor.type)}</span><span class="muted" style="font-weight:400;font-size:12px;">STM ${actor.stamina} · ${QUEUED[slot] !== null ? "Queued ✓" : "Pick move"}</span></div><div class="move-grid">${btns}</div></div>`;
         }).join("");
-
-        controlsHtml = `
-          <div class="card actions-box">
-            ${groupsHtml}
-            ${restAction ? `
-              <button class="sm" onclick="api('/api/battle/action', { action_index: ${restAction.action_index} })">
-                Rest (skip turn · +${STATE.config.rest_regen} stamina to both active Pokémon)
-              </button>
-            ` : ""}
-          </div>
-        `;
+        const rc = QUEUED.filter(x => x !== null).length;
+        controlsHtml = `<div class="card">${groups}<div class="exec-bar"><span class="muted">Queued: ${rc}/3</span><button class="primary" ${rc === 3 ? "" : "disabled"} onclick="api('/api/battle/round', { actions: QUEUED })">Execute Round</button></div></div>`;
       }
-
-      const logHtml = b.log.slice().reverse().map(r => `
-        <div class="log-round">
-          <strong>Round ${r.round}</strong>
-          ${r.events.map(ev => `<div class="log-ev ${esc(ev.kind)}">${esc(ev.message)}</div>`).join("")}
-        </div>
-      `).join("") || `<div class="muted">Choose your first action.</div>`;
-
-      app.innerHTML = `
-        <div class="row between" style="margin-bottom:8px;">
-          <div><strong>You vs ${esc(b.opponent_name)}</strong></div>
-          <div class="muted" style="font-size:13px;">${matchBadge}Round ${Math.min(b.round_number + (b.done ? 0 : 1), b.turn_cap)} / ${b.turn_cap}</div>
-        </div>
-        <div class="battle-layout">
-          <div>
-            <div class="team-label">Opponent — ${esc(b.opponent_name)}</div>
-            <div class="team-row">${b.opp_team.map(renderUnit).join("")}</div>
-            <div class="team-label">Your Team</div>
-            <div class="team-row">${b.own_team.map(renderUnit).join("")}</div>
-            ${controlsHtml}
-          </div>
-          <aside class="card log-panel">
-            <h3>Battle Log</h3>
-            ${logHtml}
-          </aside>
-        </div>
-      `;
+      const logHtml = b.log.slice().reverse().map(r => `<div class="log-round"><strong>Round ${r.round}</strong>${r.events.map(ev => `<div class="log-ev ${esc(ev.kind)}">${esc(ev.message)}</div>`).join("")}</div>`).join("") || `<div class="muted">Queue 1 move per living Pokémon.</div>`;
+      app.innerHTML = `<div class="row between" style="margin-bottom:8px;"><strong>You vs ${esc(b.opponent_name)}</strong><span class="muted">Round ${Math.min(b.round_number + (b.done ? 0 : 1), b.turn_cap)} / ${b.turn_cap}</span></div>
+        <div class="battle-layout"><div><div class="team-label">Opponent — ${esc(b.opponent_name)}</div><div class="team-row">${b.opp_team.map(renderUnit).join("")}</div>
+        <div class="team-label">Your Team</div><div class="team-row">${b.own_team.map(renderUnit).join("")}</div>${controlsHtml}</div>
+        <aside class="card log-panel"><h3>Battle Log</h3>${logHtml}</aside></div>`;
     }
 
     function renderStandings() {
-      const t = STATE.tournament;
-      const rows = t.standings.map(s => `
-        <tr class="${s.player_id === 0 ? "me" : ""}">
-          <td>${s.rank}</td>
-          <td>${esc(s.name)}</td>
-          <td class="num">${s.points.toFixed(1)}</td>
-          <td class="num">${s.wins}-${s.draws}-${s.losses}</td>
-          <td class="num">${s.hp_pct.toFixed(1)}%</td>
-          <td>${s.team.map(esc).join(", ")}</td>
-        </tr>
-      `).join("");
-
-      const matches = t.records.map(r => `
-        <tr>
-          <td>${esc(r.name_a)} vs ${esc(r.name_b)}</td>
-          <td>${esc(r.winner_name)}</td>
-          <td class="num">${r.rounds}r</td>
-          <td class="num">${r.hp_pct_a.toFixed(1)}% – ${r.hp_pct_b.toFixed(1)}%</td>
-        </tr>
-      `).join("");
-
-      const champ = t.standings[0];
-      app.innerHTML = `
-        <div class="banner ${champ.player_id === 0 ? "win" : ""}" style="margin-bottom:14px; margin-top:0;">
-          <div>
-            <h3>Champion: ${esc(champ.name)}</h3>
-            <div class="muted" style="font-size:13px;">${champ.points.toFixed(1)} pts · ${champ.wins}-${champ.draws}-${champ.losses} · ${champ.team.map(esc).join(", ")}</div>
-          </div>
-          <button class="primary" onclick="api('/api/reset', {})">New Tournament</button>
-        </div>
-
-        <div class="card" style="margin-bottom:14px; overflow-x:auto;">
-          <table>
-            <thead><tr><th>#</th><th>Player</th><th class="num">Pts</th><th class="num">W-D-L</th><th class="num">HP%</th><th>Team</th></tr></thead>
-            <tbody>${rows}</tbody>
-          </table>
-        </div>
-
-        <div class="card" style="overflow-x:auto;">
-          <div class="team-label" style="margin-top:0;">All Matches (${t.records.length})</div>
-          <table>
-            <thead><tr><th>Matchup</th><th>Winner</th><th class="num">Rounds</th><th class="num">Final HP%</th></tr></thead>
-            <tbody>${matches}</tbody>
-          </table>
-        </div>
-      `;
+      const t = STATE.tournament, champ = t.standings[0];
+      app.innerHTML = `<div class="banner ${champ.player_id === 0 ? "win" : ""}" style="margin-bottom:14px;"><div><h3>Champion: ${esc(champ.name)}</h3><div class="muted">${champ.points.toFixed(1)} pts · ${champ.wins}-${champ.draws}-${champ.losses}</div></div><button class="primary" onclick="api('/api/reset', {})">New Tournament</button></div>
+        <div class="card" style="margin-bottom:14px;overflow-x:auto;"><table><thead><tr><th>#</th><th>Player</th><th class="num">Pts</th><th class="num">W-D-L</th><th class="num">HP%</th><th>Team</th></tr></thead><tbody>${t.standings.map(s => `<tr class="${s.player_id === 0 ? "me" : ""}"><td>${s.rank}</td><td>${esc(s.name)}</td><td class="num">${s.points.toFixed(1)}</td><td class="num">${s.wins}-${s.draws}-${s.losses}</td><td class="num">${s.hp_pct.toFixed(1)}%</td><td>${s.team.map(esc).join(", ")}</td></tr>`).join("")}</tbody></table></div>
+        <div class="card" style="overflow-x:auto;"><table><thead><tr><th>Matchup</th><th>Winner</th><th class="num">Rounds</th><th class="num">HP%</th></tr></thead><tbody>${t.records.map(r => `<tr><td>${esc(r.name_a)} vs ${esc(r.name_b)}</td><td>${esc(r.winner_name)}</td><td class="num">${r.rounds}r</td><td class="num">${r.hp_pct_a.toFixed(1)}% – ${r.hp_pct_b.toFixed(1)}%</td></tr>`).join("")}</tbody></table></div>`;
     }
 
     function render() {
@@ -667,8 +247,7 @@
       else if (STATE.screen === "battle") renderBattle();
       else if (STATE.screen === "standings") renderStandings();
     }
-
-    api("/api/state");
+    api("/api/state").then(() => syncQueue());
   </script>
 </body>
 </html>

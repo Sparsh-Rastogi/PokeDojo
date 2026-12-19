@@ -1,10 +1,10 @@
-"""Base agent interface for PokeDojo."""
+"""Base agent interface for PokeDojo v3 (3v3 queued actions)."""
 
 from __future__ import annotations
 
 import random
 from abc import ABC, abstractmethod
-from typing import List, Sequence
+from typing import Sequence
 
 from ..battle import Battle
 from ..draft import DraftManager
@@ -26,10 +26,11 @@ class BaseAgent(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def select_battle_action(
+    def select_slot_action(
         self,
         battle: Battle,
         side: int,
+        actor_slot: int,
         mask: Sequence[bool],
         rng: random.Random,
     ) -> Action:

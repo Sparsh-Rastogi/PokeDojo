@@ -1,4 +1,4 @@
-"""Data models for PokeDojo."""
+"""Data models for PokeDojo v3 (3v3, status effects, per-move types)."""
 
 from __future__ import annotations
 
@@ -12,8 +12,8 @@ class Move:
     id: str
     name: str
     type: str
-    category: str  # "single_attack" | "aoe_attack" | "heal"
-    target: str  # "enemy" | "all_enemies" | "ally"
+    category: str  # "single_attack" | "aoe_attack" | "heal" | "shield" | "status"
+    target: str    # "enemy" | "all_enemies" | "ally"
     base_damage: int
     heal_amount: int
     stamina_cost: int
@@ -32,6 +32,14 @@ class Move:
     @property
     def is_heal(self) -> bool:
         return self.category == "heal"
+
+    @property
+    def is_shield(self) -> bool:
+        return self.category == "shield"
+
+    @property
+    def is_status(self) -> bool:
+        return self.category == "status"
 
     @property
     def self_only(self) -> bool:
@@ -61,12 +69,27 @@ class BurnStatus:
 
 
 @dataclass
+class PoisonStatus:
+    duration: int
+    dot_damage: int
+
+
+@dataclass
+class ShieldStatus:
+    duration: int
+    damage_multiplier: float
+
+
+@dataclass
 class PokemonState:
     template: PokemonTemplate
     hp: int
     stamina: int
     cooldowns: List[int] = field(default_factory=lambda: [0, 0, 0])
     burn: Optional[BurnStatus] = None
+    poison: Optional[PoisonStatus] = None
+    sleep_turns: int = 0
+    shield: Optional[ShieldStatus] = None
 
     @classmethod
     def from_template(cls, template: PokemonTemplate, start_stamina: int = 100) -> "PokemonState":
@@ -76,6 +99,9 @@ class PokemonState:
             stamina=start_stamina,
             cooldowns=[0, 0, 0],
             burn=None,
+            poison=None,
+            sleep_turns=0,
+            shield=None,
         )
 
     @property
@@ -111,8 +137,18 @@ class PokemonState:
         return self.hp > 0
 
     @property
+    def sleeping(self) -> bool:
+        return self.sleep_turns > 0
+
+    @property
     def hp_ratio(self) -> float:
         return self.hp / self.max_hp if self.max_hp > 0 else 0.0
+
+    def clear_statuses(self) -> None:
+        self.burn = None
+        self.poison = None
+        self.sleep_turns = 0
+        self.shield = None
 
     def clone(self) -> "PokemonState":
         return PokemonState(
@@ -121,12 +157,19 @@ class PokemonState:
             stamina=self.stamina,
             cooldowns=list(self.cooldowns),
             burn=(
-                BurnStatus(
-                    duration=self.burn.duration,
-                    attack_multiplier=self.burn.attack_multiplier,
-                    dot_damage=self.burn.dot_damage,
-                )
+                BurnStatus(self.burn.duration, self.burn.attack_multiplier, self.burn.dot_damage)
                 if self.burn
+                else None
+            ),
+            poison=(
+                PoisonStatus(self.poison.duration, self.poison.dot_damage)
+                if self.poison
+                else None
+            ),
+            sleep_turns=self.sleep_turns,
+            shield=(
+                ShieldStatus(self.shield.duration, self.shield.damage_multiplier)
+                if self.shield
                 else None
             ),
         )
@@ -134,7 +177,7 @@ class PokemonState:
 
 @dataclass(frozen=True)
 class Action:
-    """Represents a battle action (either actor/move/target or team Rest)."""
+    """Represents a single Pokemon's queued action (move/target or Rest/sleep-skip)."""
 
     is_rest: bool = False
     actor_slot: Optional[int] = None
@@ -142,8 +185,8 @@ class Action:
     target_slot: Optional[int] = None
 
     @classmethod
-    def rest(cls) -> "Action":
-        return cls(is_rest=True)
+    def rest(cls, actor_slot: Optional[int] = None) -> "Action":
+        return cls(is_rest=True, actor_slot=actor_slot)
 
     @classmethod
     def use_move(cls, actor_slot: int, move_slot: int, target_slot: int = 0) -> "Action":
@@ -157,7 +200,7 @@ class Action:
 
 @dataclass
 class RoundEvent:
-    kind: str  # "move" | "rest" | "fizzle" | "burn_dot" | "ko" | "regen" | "turn_cap"
+    kind: str  # "move" | "rest" | "sleep" | "wake" | "fizzle" | "burn_dot" | "poison_dot" | "status" | "ko" | "turn_cap"
     side: int  # 0, 1, or -1 for global
     message: str
     data: Dict[str, Any] = field(default_factory=dict)
@@ -170,5 +213,5 @@ class RoundResult:
     hp_removed_by_side: List[int]  # [hp removed from side 0, hp removed from side 1]
     healed_by_side: List[int]      # [hp healed on side 0, hp healed on side 1]
     done: bool
-    winner: Optional[int]          # 0, 1, or None (draw or not done)
+    winner: Optional[int]          # 0, 1, or None
     is_draw: bool

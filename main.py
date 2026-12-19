@@ -1,4 +1,4 @@
-"""PokeDojo CLI entry point."""
+"""PokeDojo v3 CLI entry point (3v3 simultaneous-queue, 21 Pokemon)."""
 
 from __future__ import annotations
 
@@ -21,7 +21,6 @@ MODELS_DIR = Path(__file__).resolve().parent / "models"
 
 
 def _find_model(tier: str) -> Optional[Path]:
-    # Prefer MaskablePPO (.zip) if trained and sb3-contrib is installed; otherwise pure-Python (.json).
     zip_path = MODELS_DIR / f"ppo_{tier}.zip"
     if zip_path.exists():
         try:
@@ -50,9 +49,9 @@ def run_tournament_cli(seed: Optional[int] = None, auto: bool = False) -> None:
     engine = GameEngine(data, rng=rng)
     players = build_players(auto=auto)
 
-    print("=" * 78)
-    print("WELCOME TO POKEDOJO — 2v2 RL POKEMON BATTLE ARENA")
-    print("=" * 78)
+    print("=" * 84)
+    print("WELCOME TO POKEDOJO v3 — 3v3 RL POKEMON BATTLE ARENA (21 Pokemon)")
+    print("=" * 84)
     print("Participants:")
     for idx, p in enumerate(players, start=1):
         extra = f" [{p.backend}]" if isinstance(p, RLAgent) else ""
@@ -62,44 +61,32 @@ def run_tournament_cli(seed: Optional[int] = None, auto: bool = False) -> None:
         poke = data.get_pokemon(choice)
         print(f"  [Draft #{draft.pick_index:2d}] P{pid + 1} ({players[pid].name}) drafted {poke.name} ({poke.type})")
 
-    def on_match_start(num, total, pa, pb, battle):
-        if pa == 0 or pb == 0:
-            print(f"\n>>> Match {num}/{total}: {players[pa].name} vs {players[pb].name} <<<")
-
     def on_round(battle, res):
-        # Show round logs for interactive human matches only.
         if not auto:
             render_round_events(res)
 
     def on_match_end(rec):
-        if not auto and (rec.player_a == 0 or rec.player_b == 0):
-            print("\nMatch finished!")
         render_match_summary(rec, [p.name for p in players])
 
     if auto:
         draft, _, standings = engine.run_tournament(players, on_pick=on_pick, on_match_end=on_match_end)
     else:
-        # Only log round-by-round events during Player 1's matches.
         draft = engine.run_draft(players, on_pick=on_pick)
         from pokedojo.tournament import Tournament
 
         names = [p.name for p in players]
         teams = draft.get_all_teams()
         tournament = Tournament(data, names, teams, rng=rng)
-        print("\n" + "=" * 78)
+        print("\n" + "=" * 84)
         print("ROUND-ROBIN TOURNAMENT BEGINS (10 MATCHES)")
-        print("=" * 78)
+        print("=" * 84)
         for m_idx, (pa, pb) in enumerate(tournament.schedule, start=1):
             is_human = pa == 0 or pb == 0
             if is_human:
                 print(f"\n>>> Match {m_idx}/10: {names[pa]} vs {names[pb]} <<<")
             battle, _ = engine.run_single_battle(
-                teams[pa],
-                teams[pb],
-                players[pa],
-                players[pb],
-                rng=rng,
-                on_round=(on_round if is_human else None),
+                teams[pa], teams[pb], players[pa], players[pb],
+                rng=rng, on_round=(on_round if is_human else None),
             )
             if is_human:
                 render_battle_state(battle, perspective=0 if pa == 0 else 1)
@@ -133,16 +120,11 @@ def run_quick_battle_cli(opponent_tier: str, seed: Optional[int] = None) -> None
     opp = opp_map[opponent_tier]
     human = HumanCLIAgent("You")
 
-    # Quick mini-draft: human picks 2, opponent picks 2.
-    draft = engine.run_draft([human, opp], snake_order=(0, 1, 1, 0))
-    print(f"\nStarting Quick 2v2 Battle: {human.name} vs {opp.name}")
+    draft = engine.run_draft([human, opp], snake_order=(0, 1, 1, 0, 0, 1))
+    print(f"\nStarting Quick 3v3 Battle: {human.name} vs {opp.name}")
     battle, _ = engine.run_single_battle(
-        draft.picks[0],
-        draft.picks[1],
-        human,
-        opp,
-        rng=rng,
-        on_round=lambda b, r: render_round_events(r),
+        draft.picks[0], draft.picks[1], human, opp,
+        rng=rng, on_round=lambda b, r: render_round_events(r),
     )
     render_battle_state(battle, perspective=0)
     if battle.is_draw:
@@ -154,21 +136,21 @@ def run_quick_battle_cli(opponent_tier: str, seed: Optional[int] = None) -> None
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="PokeDojo — 2v2 RL Pokemon Battle Arena")
+    parser = argparse.ArgumentParser(description="PokeDojo v3 — 3v3 RL Pokemon Battle Arena")
     sub = parser.add_subparsers(dest="command")
 
-    t_cmd = sub.add_parser("tournament", help="Play a full 5-player snake-draft round-robin tournament")
-    t_cmd.add_argument("--seed", type=int, default=None, help="Random seed")
-    t_cmd.add_argument("--auto", action="store_true", help="Simulate P1 with a Heuristic Bot (non-interactive)")
+    t_cmd = sub.add_parser("tournament", help="Play a full 5-player 3v3 snake-draft tournament")
+    t_cmd.add_argument("--seed", type=int, default=None)
+    t_cmd.add_argument("--auto", action="store_true", help="Simulate P1 with a Heuristic Bot")
 
-    q_cmd = sub.add_parser("quick", help="Play a quick 2v2 battle against a chosen AI")
+    q_cmd = sub.add_parser("quick", help="Play a quick 3v3 battle against a chosen AI")
     q_cmd.add_argument("--opponent", choices=["random", "heuristic", "low", "medium", "large"], default="heuristic")
-    q_cmd.add_argument("--seed", type=int, default=None, help="Random seed")
+    q_cmd.add_argument("--seed", type=int, default=None)
 
     w_cmd = sub.add_parser("web", help="Launch the minimal local HTML web frontend")
-    w_cmd.add_argument("--host", default="127.0.0.1", help="Host to bind (default: 127.0.0.1)")
-    w_cmd.add_argument("--port", type=int, default=8000, help="Port to bind (default: 8000)")
-    w_cmd.add_argument("--no-browser", action="store_true", help="Do not auto-open browser tab")
+    w_cmd.add_argument("--host", default="127.0.0.1")
+    w_cmd.add_argument("--port", type=int, default=8000)
+    w_cmd.add_argument("--no-browser", action="store_true")
 
     args = parser.parse_args()
     if args.command == "quick":

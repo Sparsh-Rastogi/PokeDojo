@@ -1,29 +1,48 @@
-"""2v2 turn-based battle state machine."""
+"""3v3 simultaneous-queue battle state machine for PokeDojo v3.
+
+All living Pokemon on both sides queue one action (move/target or Rest) before
+any move executes. Execution order:
+  1. Shield moves (priority, descending Speed)
+  2. Attacks, heals, and status moves (descending Speed, ties broken randomly)
+  3. Rest & sleeping skips
+
+Key mechanics:
+  - Focus-fire multiplier counts ALL queued attacks (single + AoE) targeting each defender:
+      1 attacker -> 1.00x, 2 attackers -> 0.85x, 3 attackers -> 0.65x
+  - Stamina coefficient: 0.2 + stamina / 125 (applies to outgoing attack damage only)
+  - Stamina regen: +5 acting, +10 sleeping, +20 individual Rest
+  - Sleep (3 rounds): skips turn, woken by direct attack OR burn DoT, NOT woken by poison DoT
+  - Shield: halves incoming attack damage for the round
+  - Dead target on single-target attack/status: fizzles
+"""
 
 from __future__ import annotations
 
 import random
-from typing import List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 from .actions import (
-    compute_battle_mask,
-    decode_battle_action,
-    encode_battle_action,
+    TOTAL_ACTION_COUNT,
+    compute_slot_mask,
+    decode_slot_action,
+    encode_slot_action,
 )
 from .config import GameData
 from .models import (
     Action,
     BurnStatus,
     Move,
+    PoisonStatus,
     PokemonState,
     PokemonTemplate,
     RoundEvent,
     RoundResult,
+    ShieldStatus,
 )
 
 
 class Battle:
-    """Headless 2v2 battle simulator matching plan.md v2 mechanics."""
+    """Headless 3v3 simultaneous-queue battle engine."""
 
     def __init__(
         self,
@@ -32,10 +51,12 @@ class Battle:
         team1_templates: Sequence[PokemonTemplate],
         rng: Optional[random.Random] = None,
     ) -> None:
-        if len(team0_templates) != 2 or len(team1_templates) != 2:
-            raise ValueError("Each team must have exactly 2 Pokemon.")
+        team_size = data.config.battle.team_size
+        if len(team0_templates) != team_size or len(team1_templates) != team_size:
+            raise ValueError(f"Each team must have exactly {team_size} Pokemon.")
         self.data = data
         self.cfg = data.config
+        self.team_size = team_size
         self.rng = rng if rng is not None else random.Random()
         start_stamina = self.cfg.stamina.start
         self.teams: List[List[PokemonState]] = [
@@ -63,13 +84,13 @@ class Battle:
             rng=rng,
         )
 
-    def action_mask(self, side: int) -> List[bool]:
+    def slot_action_mask(self, side: int, actor_slot: int) -> List[bool]:
         if self.done:
-            return [False] * 27
-        return compute_battle_mask(self.teams[side], self.teams[1 - side])
+            return [False] * TOTAL_ACTION_COUNT
+        return compute_slot_mask(self.teams[side], self.teams[1 - side], actor_slot)
 
     def team_hp_pct_sum(self, side: int) -> float:
-        """Sum of current_hp / max_hp across both Pokemon (0.0 to 2.0)."""
+        """Sum of current_hp / max_hp across the team (0.0 to team_size)."""
         return sum(p.hp_ratio for p in self.teams[side])
 
     def team_hp_pct(self, side: int) -> float:
@@ -82,44 +103,109 @@ class Battle:
     def _side_alive(self, side: int) -> bool:
         return any(p.alive for p in self.teams[side])
 
-    def step(self, action0: Action | int, action1: Action | int) -> RoundResult:
+    def step_round(
+        self,
+        actions0: Sequence[Action | int],
+        actions1: Sequence[Action | int],
+    ) -> RoundResult:
         if self.done:
             raise RuntimeError("Battle is already finished.")
+        if len(actions0) != self.team_size or len(actions1) != self.team_size:
+            raise ValueError(f"Expected {self.team_size} queued actions per side.")
 
-        act0 = decode_battle_action(action0) if isinstance(action0, int) else action0
-        act1 = decode_battle_action(action1) if isinstance(action1, int) else action1
-
-        mask0 = self.action_mask(0)
-        mask1 = self.action_mask(1)
-        idx0 = encode_battle_action(act0)
-        idx1 = encode_battle_action(act1)
-        if not mask0[idx0]:
-            raise ValueError(f"Illegal action for side 0: {act0} (idx={idx0})")
-        if not mask1[idx1]:
-            raise ValueError(f"Illegal action for side 1: {act1} (idx={idx1})")
+        queued: List[List[Action]] = [[], []]
+        for side, raw_list in ((0, actions0), (1, actions1)):
+            for slot, raw in enumerate(raw_list):
+                act = decode_slot_action(raw, slot) if isinstance(raw, int) else Action(
+                    is_rest=raw.is_rest,
+                    actor_slot=slot,
+                    move_slot=raw.move_slot,
+                    target_slot=raw.target_slot,
+                )
+                mask = self.slot_action_mask(side, slot)
+                idx = encode_slot_action(act)
+                if not mask[idx]:
+                    raise ValueError(f"Illegal action for side {side} slot {slot}: {act} (idx={idx})")
+                queued[side].append(act)
 
         self.round_number += 1
         events: List[RoundEvent] = []
         hp_removed = [0, 0]
         healed = [0, 0]
-        rested = [act0.is_rest, act1.is_rest]
-        acted_slot: List[Optional[int]] = [None, None]
 
-        # Build execution order: faster actor first; ties broken randomly; Rest resolves last.
-        entries: List[Tuple[int, Action]] = [(0, act0), (1, act1)]
-        move_entries = [(s, a) for s, a in entries if not a.is_rest]
-        rest_entries = [(s, a) for s, a in entries if a.is_rest]
+        # Track per-Pokemon round outcome for end-of-round regen.
+        # "acted" | "rested" | "slept" | "idle"
+        slot_outcome: List[List[str]] = [
+            ["idle"] * self.team_size,
+            ["idle"] * self.team_size,
+        ]
 
-        if len(move_entries) == 2:
-            spd0 = self.teams[0][move_entries[0][1].actor_slot].speed
-            spd1 = self.teams[1][move_entries[1][1].actor_slot].speed
-            if spd1 > spd0:
-                move_entries.reverse()
-            elif spd0 == spd1 and self.rng.random() < 0.5:
-                move_entries.reverse()
+        # Mark Pokemon that start the round asleep so they skip & get sleep_regen.
+        slept_at_start: List[List[bool]] = [
+            [p.alive and p.sleeping for p in self.teams[0]],
+            [p.alive and p.sleeping for p in self.teams[1]],
+        ]
 
-        for side, action in move_entries:
-            actor = self.teams[side][action.actor_slot]
+        # Count queued attacks (single + AoE) per defender for focus-fire scaling.
+        target_attack_count: Dict[Tuple[int, int], int] = {}
+        for side in (0, 1):
+            opp = 1 - side
+            for slot, act in enumerate(queued[side]):
+                actor = self.teams[side][slot]
+                if not actor.alive or slept_at_start[side][slot] or act.is_rest:
+                    continue
+                move = actor.moves[act.move_slot]
+                if not move.is_attack:
+                    continue
+                if move.is_aoe:
+                    for t_slot, enemy in enumerate(self.teams[opp]):
+                        if enemy.alive:
+                            key = (opp, t_slot)
+                            target_attack_count[key] = target_attack_count.get(key, 0) + 1
+                else:
+                    if self.teams[opp][act.target_slot].alive:
+                        key = (opp, act.target_slot)
+                        target_attack_count[key] = target_attack_count.get(key, 0) + 1
+
+        # Partition entries into priority shields, normal moves, and rest/sleep skips.
+        shield_entries: List[Tuple[int, int, Action, int, float]] = []
+        normal_entries: List[Tuple[int, int, Action, int, float]] = []
+        rest_entries: List[Tuple[int, int]] = []
+
+        for side in (0, 1):
+            for slot, act in enumerate(queued[side]):
+                actor = self.teams[side][slot]
+                if not actor.alive:
+                    continue
+                if slept_at_start[side][slot]:
+                    slot_outcome[side][slot] = "slept"
+                    events.append(
+                        RoundEvent(
+                            kind="sleep",
+                            side=side,
+                            message=f"{actor.name} is fast asleep!",
+                            data={"pokemon": actor.name},
+                        )
+                    )
+                    continue
+                if act.is_rest:
+                    slot_outcome[side][slot] = "rested"
+                    rest_entries.append((side, slot))
+                    continue
+
+                move = actor.moves[act.move_slot]
+                tie_key = self.rng.random()
+                if move.is_shield:
+                    shield_entries.append((side, slot, act, actor.speed, tie_key))
+                else:
+                    normal_entries.append((side, slot, act, actor.speed, tie_key))
+
+        # Sort by speed descending, random tie-break.
+        shield_entries.sort(key=lambda e: (e[3], e[4]), reverse=True)
+        normal_entries.sort(key=lambda e: (e[3], e[4]), reverse=True)
+
+        for side, slot, act, _, _ in shield_entries + normal_entries:
+            actor = self.teams[side][slot]
             if not actor.alive:
                 events.append(
                     RoundEvent(
@@ -130,30 +216,39 @@ class Battle:
                 )
                 continue
 
-            acted_slot[side] = action.actor_slot
-            move = actor.moves[action.move_slot]
+            slot_outcome[side][slot] = "acted"
+            move = actor.moves[act.move_slot]
+            pre_stamina = actor.stamina
             actor.stamina = max(0, actor.stamina - move.stamina_cost)
-            # Set cooldown + 1 so end-of-round tick leaves exactly `move.cooldown` rounds blocked.
             if move.cooldown > 0:
-                actor.cooldowns[action.move_slot] = move.cooldown + 1
+                actor.cooldowns[act.move_slot] = move.cooldown + 1
 
-            if move.is_heal:
-                self._resolve_heal(side, actor, move, action.target_slot, events, healed)
+            if move.is_shield:
+                self._resolve_shield(side, actor, move, act.target_slot, events)
+            elif move.is_heal:
+                self._resolve_heal(side, actor, move, act.target_slot, events, healed)
+            elif move.is_status:
+                self._resolve_status(side, actor, move, act.target_slot, events)
             else:
                 self._resolve_attack(
-                    side, actor, move, action.target_slot, events, hp_removed, healed
+                    side, actor, move, act.target_slot, pre_stamina,
+                    target_attack_count, events, hp_removed, healed,
                 )
 
-        for side, _ in rest_entries:
-            events.append(
-                RoundEvent(
-                    kind="rest",
-                    side=side,
-                    message=f"Team {side + 1} rested (+{self.cfg.stamina.rest_regen} stamina to active Pokemon).",
+        for side, slot in rest_entries:
+            poke = self.teams[side][slot]
+            if poke.alive:
+                events.append(
+                    RoundEvent(
+                        kind="rest",
+                        side=side,
+                        message=f"{poke.name} rested (+{self.cfg.stamina.rest_regen} stamina).",
+                    )
                 )
-            )
 
-        # End-of-round burn DoT (before regen & win check).
+        # End-of-round DoT:
+        #   - Burn DoT WAKES sleeping Pokemon
+        #   - Poison DoT does NOT wake sleeping Pokemon
         for side in (0, 1):
             for poke in self.teams[side]:
                 if poke.alive and poke.burn is not None:
@@ -169,7 +264,7 @@ class Battle:
                         )
                     )
                     if not poke.alive:
-                        poke.burn = None
+                        poke.clear_statuses()
                         events.append(
                             RoundEvent(
                                 kind="ko",
@@ -179,19 +274,59 @@ class Battle:
                             )
                         )
                     else:
+                        if poke.sleeping:
+                            poke.sleep_turns = 0
+                            events.append(
+                                RoundEvent(
+                                    kind="wake",
+                                    side=side,
+                                    message=f"{poke.name} woke up from the burn!",
+                                    data={"pokemon": poke.name},
+                                )
+                            )
                         poke.burn.duration -= 1
                         if poke.burn.duration <= 0:
                             poke.burn = None
 
-        # End-of-round stamina regen & cooldown tick (only for living Pokemon).
+                if poke.alive and poke.poison is not None:
+                    dot = min(poke.hp, poke.poison.dot_damage)
+                    poke.hp -= dot
+                    hp_removed[side] += dot
+                    events.append(
+                        RoundEvent(
+                            kind="poison_dot",
+                            side=side,
+                            message=f"{poke.name} took {dot} poison damage.",
+                            data={"pokemon": poke.name, "damage": dot},
+                        )
+                    )
+                    if not poke.alive:
+                        poke.clear_statuses()
+                        events.append(
+                            RoundEvent(
+                                kind="ko",
+                                side=side,
+                                message=f"{poke.name} fainted from poison!",
+                                data={"pokemon": poke.name},
+                            )
+                        )
+                    else:
+                        poke.poison.duration -= 1
+                        if poke.poison.duration <= 0:
+                            poke.poison = None
+
+        # End-of-round stamina regen, cooldown ticks, sleep timer ticks, shield expiry.
         st_cfg = self.cfg.stamina
         for side in (0, 1):
             for slot, poke in enumerate(self.teams[side]):
                 if not poke.alive:
                     continue
-                if rested[side]:
+                outcome = slot_outcome[side][slot]
+                if outcome == "rested":
                     regen = st_cfg.rest_regen
-                elif acted_slot[side] == slot:
+                elif outcome == "slept":
+                    regen = st_cfg.sleep_regen
+                elif outcome == "acted":
                     regen = st_cfg.acting_regen
                 else:
                     regen = st_cfg.idle_regen
@@ -200,6 +335,24 @@ class Battle:
                 for m_idx in range(3):
                     if poke.cooldowns[m_idx] > 0:
                         poke.cooldowns[m_idx] -= 1
+
+                # Decrement sleep timer for Pokemon that slept through the round (weren't already woken).
+                if slept_at_start[side][slot] and poke.sleep_turns > 0:
+                    poke.sleep_turns -= 1
+                    if poke.sleep_turns == 0:
+                        events.append(
+                            RoundEvent(
+                                kind="wake",
+                                side=side,
+                                message=f"{poke.name} woke up!",
+                                data={"pokemon": poke.name},
+                            )
+                        )
+
+                if poke.shield is not None:
+                    poke.shield.duration -= 1
+                    if poke.shield.duration <= 0:
+                        poke.shield = None
 
         # Victory / Draw / Turn cap check.
         alive0 = self._side_alive(0)
@@ -217,18 +370,18 @@ class Battle:
             self.winner = 0
         elif self.round_number >= self.cfg.battle.turn_cap:
             self.done = True
-            pct0 = self.team_hp_pct_sum(0)
-            pct1 = self.team_hp_pct_sum(1)
-            if abs(pct0 - pct1) <= 1e-9:
+            pct0 = self.team_hp_pct(0) * 100.0
+            pct1 = self.team_hp_pct(1) * 100.0
+            if abs(pct0 - pct1) <= 1e-6:
                 self.is_draw = True
                 self.winner = None
-                msg = f"Turn cap ({self.cfg.battle.turn_cap}) reached — Draw! ({pct0*50:.1f}% vs {pct1*50:.1f}%)"
+                msg = f"Turn cap ({self.cfg.battle.turn_cap}) reached — Draw! ({pct0:.1f}% vs {pct1:.1f}%)"
             elif pct0 > pct1:
                 self.winner = 0
-                msg = f"Turn cap ({self.cfg.battle.turn_cap}) reached — Team 1 wins on HP%! ({pct0*50:.1f}% vs {pct1*50:.1f}%)"
+                msg = f"Turn cap ({self.cfg.battle.turn_cap}) reached — Team 1 wins on HP%! ({pct0:.1f}% vs {pct1:.1f}%)"
             else:
                 self.winner = 1
-                msg = f"Turn cap ({self.cfg.battle.turn_cap}) reached — Team 2 wins on HP%! ({pct1*50:.1f}% vs {pct0*50:.1f}%)"
+                msg = f"Turn cap ({self.cfg.battle.turn_cap}) reached — Team 2 wins on HP%! ({pct1:.1f}% vs {pct0:.1f}%)"
             events.append(RoundEvent(kind="turn_cap", side=-1, message=msg))
 
         result = RoundResult(
@@ -242,6 +395,38 @@ class Battle:
         )
         self.history.append(result)
         return result
+
+    def _resolve_shield(
+        self,
+        side: int,
+        actor: PokemonState,
+        move: Move,
+        target_slot: int,
+        events: List[RoundEvent],
+    ) -> None:
+        ally = self.teams[side][target_slot]
+        if not ally.alive:
+            events.append(
+                RoundEvent(
+                    kind="fizzle",
+                    side=side,
+                    message=f"{actor.name}'s {move.name} had no living target.",
+                )
+            )
+            return
+        sh = move.effects.get("shield", {})
+        ally.shield = ShieldStatus(
+            duration=int(sh.get("duration", 1)),
+            damage_multiplier=float(sh.get("damage_multiplier", self.cfg.battle.shield_multiplier)),
+        )
+        events.append(
+            RoundEvent(
+                kind="status",
+                side=side,
+                message=f"{actor.name} shielded {ally.name} with {move.name}!",
+                data={"actor": actor.name, "move": move.name, "target": ally.name},
+            )
+        )
 
     def _resolve_heal(
         self,
@@ -274,61 +459,134 @@ class Battle:
             )
         )
 
-    def _resolve_attack(
+    def _resolve_status(
         self,
         side: int,
         actor: PokemonState,
         move: Move,
         target_slot: int,
         events: List[RoundEvent],
-        hp_removed: List[int],
-        healed: List[int],
     ) -> None:
         opp = 1 - side
-        targets = [p for p in self.teams[opp] if p.alive] if move.is_aoe else [self.teams[opp][target_slot]]
-        if not targets or not any(t.alive for t in targets):
+        target = self.teams[opp][target_slot]
+        if not target.alive:
             events.append(
                 RoundEvent(
                     kind="fizzle",
                     side=side,
-                    message=f"{actor.name}'s {move.name} had no living target.",
+                    message=f"{actor.name}'s {move.name} fizzled!",
+                )
+            )
+            return
+        if "sleep" in move.effects:
+            if target.sleeping:
+                events.append(
+                    RoundEvent(
+                        kind="status",
+                        side=opp,
+                        message=f"{target.name} is already asleep!",
+                    )
+                )
+            else:
+                dur = int(move.effects["sleep"].get("duration", 3))
+                target.sleep_turns = dur
+                events.append(
+                    RoundEvent(
+                        kind="status",
+                        side=opp,
+                        message=f"{actor.name} used {move.name} — {target.name} fell asleep ({dur}r)!",
+                        data={"actor": actor.name, "target": target.name, "status": "sleep"},
+                    )
+                )
+        if "poison" in move.effects:
+            ps = move.effects["poison"]
+            target.poison = PoisonStatus(
+                duration=int(ps["duration"]),
+                dot_damage=int(ps["dot_damage"]),
+            )
+            events.append(
+                RoundEvent(
+                    kind="status",
+                    side=opp,
+                    message=f"{actor.name} used {move.name} — {target.name} was poisoned!",
+                    data={"actor": actor.name, "target": target.name, "status": "poison"},
+                )
+            )
+
+    def _resolve_attack(
+        self,
+        side: int,
+        actor: PokemonState,
+        move: Move,
+        target_slot: int,
+        pre_stamina: int,
+        target_attack_count: Dict[Tuple[int, int], int],
+        events: List[RoundEvent],
+        hp_removed: List[int],
+        healed: List[int],
+    ) -> None:
+        opp = 1 - side
+        if move.is_aoe:
+            target_pairs = [(s, p) for s, p in enumerate(self.teams[opp]) if p.alive]
+        else:
+            tgt = self.teams[opp][target_slot]
+            target_pairs = [(target_slot, tgt)] if tgt.alive else []
+
+        if not target_pairs:
+            events.append(
+                RoundEvent(
+                    kind="fizzle",
+                    side=side,
+                    message=f"{actor.name}'s {move.name} fizzled!",
                 )
             )
             return
 
-        # Note: stamina_coef uses stamina AFTER or BEFORE cost?
-        # plan.md says: stamina_coef = 0.5 + current_stamina / 200; using a move drains cost.
-        # Compute coef from stamina prior to paying cost? Wait: we already subtracted cost above,
-        # so add back cost for pre-move stamina (so opening move at 100 stamina hits at 1.0x!).
-        pre_stamina = actor.stamina + move.stamina_cost
         st_cfg = self.cfg.stamina
         bt_cfg = self.cfg.battle
         stamina_coef = st_cfg.coef_base + (pre_stamina / st_cfg.coef_divisor)
         burn_mult = actor.burn.attack_multiplier if actor.burn is not None else 1.0
 
         total_removed = 0
-        for target in targets:
+        for t_slot, target in target_pairs:
             if not target.alive:
                 continue
             type_mod = self.data.type_modifier(move.type, target.type)
             is_crit = self.rng.random() < bt_cfg.crit_chance
             crit_mod = bt_cfg.crit_multiplier if is_crit else 1.0
             variance = self.rng.uniform(bt_cfg.variance_min, bt_cfg.variance_max)
-            raw_dmg = move.base_damage * type_mod * crit_mod * variance * burn_mult * stamina_coef
+            focus_count = target_attack_count.get((opp, t_slot), 1)
+            focus_mod = bt_cfg.focus_multiplier(focus_count)
+            shield_mod = target.shield.damage_multiplier if target.shield is not None else 1.0
+
+            raw_dmg = (
+                move.base_damage
+                * type_mod
+                * crit_mod
+                * variance
+                * burn_mult
+                * stamina_coef
+                * focus_mod
+                * shield_mod
+            )
             damage = max(1, round(raw_dmg))
             removed = min(target.hp, damage)
             target.hp -= removed
             hp_removed[opp] += removed
             total_removed += removed
 
-            tag_parts: List[str] = []
+            tags: List[str] = []
             if type_mod > 1.01:
-                tag_parts.append("super effective")
+                tags.append("SE")
             elif type_mod < 0.99:
-                tag_parts.append("not very effective")
+                tags.append("NVE")
             if is_crit:
-                tag_parts.append("CRIT")
-            tag = f" ({', '.join(tag_parts)})" if tag_parts else ""
+                tags.append("CRIT")
+            if shield_mod < 0.99:
+                tags.append("shielded")
+            if focus_mod < 0.99:
+                tags.append(f"focus ×{focus_mod:.2f}")
+            tag = f" ({', '.join(tags)})" if tags else ""
 
             events.append(
                 RoundEvent(
@@ -347,7 +605,7 @@ class Battle:
             )
 
             if not target.alive:
-                target.burn = None
+                target.clear_statuses()
                 events.append(
                     RoundEvent(
                         kind="ko",
@@ -356,7 +614,21 @@ class Battle:
                         data={"pokemon": target.name},
                     )
                 )
-            elif "burn" in move.effects:
+                continue
+
+            # Direct attack wakes sleeping targets after damage lands!
+            if target.sleeping:
+                target.sleep_turns = 0
+                events.append(
+                    RoundEvent(
+                        kind="wake",
+                        side=opp,
+                        message=f"{target.name} woke up from the attack!",
+                        data={"pokemon": target.name},
+                    )
+                )
+
+            if "burn" in move.effects:
                 b = move.effects["burn"]
                 target.burn = BurnStatus(
                     duration=int(b["duration"]),
@@ -372,7 +644,21 @@ class Battle:
                     )
                 )
 
-        # Lifesteal (uses actual HP removed, not raw formula damage).
+            if "poison" in move.effects:
+                ps = move.effects["poison"]
+                target.poison = PoisonStatus(
+                    duration=int(ps["duration"]),
+                    dot_damage=int(ps["dot_damage"]),
+                )
+                events.append(
+                    RoundEvent(
+                        kind="status",
+                        side=opp,
+                        message=f"{target.name} was poisoned!",
+                        data={"pokemon": target.name, "status": "poison"},
+                    )
+                )
+
         lifesteal_ratio = float(move.effects.get("lifesteal_ratio", 0.0))
         if lifesteal_ratio > 0 and total_removed > 0 and actor.alive:
             gain = min(actor.max_hp - actor.hp, max(1, round(total_removed * lifesteal_ratio)))
@@ -388,7 +674,6 @@ class Battle:
                     )
                 )
 
-        # Recoil (uses actual HP removed).
         recoil_ratio = float(move.effects.get("recoil_ratio", 0.0))
         if recoil_ratio > 0 and total_removed > 0 and actor.alive:
             recoil = min(actor.hp, max(1, round(total_removed * recoil_ratio)))
@@ -403,7 +688,7 @@ class Battle:
                 )
             )
             if not actor.alive:
-                actor.burn = None
+                actor.clear_statuses()
                 events.append(
                     RoundEvent(
                         kind="ko",

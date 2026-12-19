@@ -1,9 +1,9 @@
-"""Configuration and Pokemon dataset loading."""
+"""Configuration and Pokemon dataset loading for PokeDojo v3."""
 
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -17,15 +17,17 @@ class StaminaConfig:
     max: int = 100
     start: int = 100
     acting_regen: int = 5
-    idle_regen: int = 20
+    idle_regen: int = 10
+    sleep_regen: int = 10
     rest_regen: int = 20
-    coef_base: float = 0.5
-    coef_divisor: float = 200.0
+    coef_base: float = 0.2
+    coef_divisor: float = 125.0
 
 
 @dataclass(frozen=True)
 class BattleConfig:
-    turn_cap: int = 30
+    team_size: int = 3
+    turn_cap: int = 40
     crit_chance: float = 0.05
     crit_multiplier: float = 1.5
     variance_min: float = 0.9
@@ -33,13 +35,22 @@ class BattleConfig:
     type_super_effective: float = 1.5
     type_neutral: float = 1.0
     type_not_very_effective: float = 0.5
+    focus_fire_multipliers: Tuple[float, float, float] = (1.0, 0.85, 0.65)
+    shield_multiplier: float = 0.5
+
+    def focus_multiplier(self, attacker_count: int) -> float:
+        if attacker_count <= 1:
+            return self.focus_fire_multipliers[0]
+        if attacker_count == 2:
+            return self.focus_fire_multipliers[1]
+        return self.focus_fire_multipliers[2]
 
 
 @dataclass(frozen=True)
 class DraftConfig:
-    team_size: int = 2
+    team_size: int = 3
     num_players: int = 5
-    snake_order: Tuple[int, ...] = (0, 1, 2, 3, 4, 4, 3, 2, 1, 0)
+    snake_order: Tuple[int, ...] = (0, 1, 2, 3, 4, 4, 3, 2, 1, 0, 0, 1, 2, 3, 4)
 
 
 @dataclass(frozen=True)
@@ -121,18 +132,27 @@ def load_config(path: Optional[Path] = None) -> GameConfig:
     tn = raw.get("tournament", {})
     rw = raw.get("rewards", {})
 
+    ff = bt.get("focus_fire_multipliers", {})
+    ff_tuple = (
+        float(ff.get("1", 1.0)),
+        float(ff.get("2", 0.85)),
+        float(ff.get("3", 0.65)),
+    )
+
     return GameConfig(
         stamina=StaminaConfig(
             max=int(st.get("max", 100)),
             start=int(st.get("start", 100)),
             acting_regen=int(st.get("acting_regen", 5)),
-            idle_regen=int(st.get("idle_regen", 20)),
+            idle_regen=int(st.get("idle_regen", 10)),
+            sleep_regen=int(st.get("sleep_regen", 10)),
             rest_regen=int(st.get("rest_regen", 20)),
-            coef_base=float(st.get("coef_base", 0.5)),
-            coef_divisor=float(st.get("coef_divisor", 200.0)),
+            coef_base=float(st.get("coef_base", 0.2)),
+            coef_divisor=float(st.get("coef_divisor", 125.0)),
         ),
         battle=BattleConfig(
-            turn_cap=int(bt.get("turn_cap", 30)),
+            team_size=int(bt.get("team_size", 3)),
+            turn_cap=int(bt.get("turn_cap", 40)),
             crit_chance=float(bt.get("crit_chance", 0.05)),
             crit_multiplier=float(bt.get("crit_multiplier", 1.5)),
             variance_min=float(bt.get("variance_min", 0.9)),
@@ -140,11 +160,15 @@ def load_config(path: Optional[Path] = None) -> GameConfig:
             type_super_effective=float(bt.get("type_super_effective", 1.5)),
             type_neutral=float(bt.get("type_neutral", 1.0)),
             type_not_very_effective=float(bt.get("type_not_very_effective", 0.5)),
+            focus_fire_multipliers=ff_tuple,
+            shield_multiplier=float(bt.get("shield_multiplier", 0.5)),
         ),
         draft=DraftConfig(
-            team_size=int(dr.get("team_size", 2)),
+            team_size=int(dr.get("team_size", 3)),
             num_players=int(dr.get("num_players", 5)),
-            snake_order=tuple(int(x) for x in dr.get("snake_order", [0, 1, 2, 3, 4, 4, 3, 2, 1, 0])),
+            snake_order=tuple(
+                int(x) for x in dr.get("snake_order", [0, 1, 2, 3, 4, 4, 3, 2, 1, 0, 0, 1, 2, 3, 4])
+            ),
         ),
         tournament=TournamentConfig(
             win_points=float(tn.get("win_points", 1.0)),

@@ -1,6 +1,6 @@
 {
-  "schema_version": "1.0.0",
-  "description": "14-Pokemon roster, movesets, and extended 12-type chart for PokeDojo (based on plan.md v2).",
+  "schema_version": "2.0.0",
+  "description": "21-Pokemon 3v3 roster, authentic per-move types, status effects (burn, poison, sleep, shield), and 12-type chart for PokeDojo v3.",
   "types": [
     "Fire",
     "Water",
@@ -73,7 +73,7 @@
       "name": "Charmander",
       "type": "Fire",
       "type_id": 0,
-      "hp": 100,
+      "hp": 175,
       "speed": 85,
       "role": "burst_attacker",
       "provisional": false,
@@ -86,12 +86,12 @@
           "type": "Fire",
           "category": "single_attack",
           "target": "enemy",
-          "base_damage": 22,
+          "base_damage": 29,
           "heal_amount": 0,
           "stamina_cost": 14,
           "cooldown": 0,
           "effects": {},
-          "description": "Reliable Fire strike with slightly higher cost than basic pokes."
+          "description": "Reliable Fire strike."
         },
         {
           "slot": 1,
@@ -100,7 +100,7 @@
           "type": "Fire",
           "category": "single_attack",
           "target": "enemy",
-          "base_damage": 29,
+          "base_damage": 38,
           "heal_amount": 0,
           "stamina_cost": 26,
           "cooldown": 1,
@@ -114,7 +114,7 @@
           "type": "Fire",
           "category": "single_attack",
           "target": "enemy",
-          "base_damage": 45,
+          "base_damage": 58,
           "heal_amount": 0,
           "stamina_cost": 40,
           "cooldown": 3,
@@ -129,11 +129,11 @@
       "name": "Squirtle",
       "type": "Water",
       "type_id": 1,
-      "hp": 120,
+      "hp": 210,
       "speed": 65,
       "role": "tank_support",
       "provisional": false,
-      "notes": "Tanky Water unit with defensive and healing utility.",
+      "notes": "Tanky Water unit with defensive/healing utility.",
       "moves": [
         {
           "slot": 0,
@@ -142,7 +142,7 @@
           "type": "Water",
           "category": "single_attack",
           "target": "enemy",
-          "base_damage": 16,
+          "base_damage": 21,
           "heal_amount": 0,
           "stamina_cost": 10,
           "cooldown": 0,
@@ -157,11 +157,11 @@
           "category": "heal",
           "target": "ally",
           "base_damage": 0,
-          "heal_amount": 26,
-          "stamina_cost": 24,
+          "heal_amount": 32,
+          "stamina_cost": 28,
           "cooldown": 2,
           "effects": {},
-          "description": "Restores 26 HP to self or ally (unaffected by stamina scaling)."
+          "description": "Restores 32 HP to self or ally (unaffected by stamina scaling)."
         },
         {
           "slot": 2,
@@ -170,7 +170,7 @@
           "type": "Water",
           "category": "single_attack",
           "target": "enemy",
-          "base_damage": 36,
+          "base_damage": 47,
           "heal_amount": 0,
           "stamina_cost": 36,
           "cooldown": 3,
@@ -185,7 +185,7 @@
       "name": "Bulbasaur",
       "type": "Grass",
       "type_id": 2,
-      "hp": 110,
+      "hp": 195,
       "speed": 70,
       "role": "sustain",
       "provisional": false,
@@ -198,7 +198,7 @@
           "type": "Grass",
           "category": "single_attack",
           "target": "enemy",
-          "base_damage": 16,
+          "base_damage": 21,
           "heal_amount": 0,
           "stamina_cost": 10,
           "cooldown": 0,
@@ -212,7 +212,7 @@
           "type": "Grass",
           "category": "single_attack",
           "target": "enemy",
-          "base_damage": 18,
+          "base_damage": 24,
           "heal_amount": 0,
           "stamina_cost": 22,
           "cooldown": 2,
@@ -229,11 +229,11 @@
           "category": "heal",
           "target": "ally",
           "base_damage": 0,
-          "heal_amount": 38,
+          "heal_amount": 52,
           "stamina_cost": 28,
           "cooldown": 3,
           "effects": {},
-          "description": "Restores 38 HP to self or ally (unaffected by stamina scaling)."
+          "description": "Restores 52 HP to self or ally (unaffected by stamina scaling)."
         }
       ]
     },
@@ -243,25 +243,25 @@
       "name": "Pikachu",
       "type": "Electric",
       "type_id": 3,
-      "hp": 90,
+      "hp": 160,
       "speed": 100,
       "role": "fast_chip",
       "provisional": false,
-      "notes": "Fastest original unit; low-cooldown chip pressure and reliable Electric finisher.",
+      "notes": "Fast chip attacker with Normal-type Quick Attack and Electric burst.",
       "moves": [
         {
           "slot": 0,
           "id": "pikachu_quick_attack",
           "name": "Quick Attack",
-          "type": "Electric",
+          "type": "Normal",
           "category": "single_attack",
           "target": "enemy",
-          "base_damage": 18,
+          "base_damage": 24,
           "heal_amount": 0,
           "stamina_cost": 10,
           "cooldown": 0,
           "effects": {},
-          "description": "Fast, low-cost chip strike (typed Electric for RL observation parity)."
+          "description": "Fast, low-cost Normal chip strike (hits Ground neutrally)."
         },
         {
           "slot": 1,
@@ -270,12 +270,12 @@
           "type": "Electric",
           "category": "single_attack",
           "target": "enemy",
-          "base_damage": 24,
+          "base_damage": 31,
           "heal_amount": 0,
           "stamina_cost": 18,
           "cooldown": 1,
           "effects": {},
-          "description": "Quick low-cooldown Electric strike for sustained tempo."
+          "description": "Quick low-cooldown Electric strike."
         },
         {
           "slot": 2,
@@ -284,12 +284,12 @@
           "type": "Electric",
           "category": "single_attack",
           "target": "enemy",
-          "base_damage": 38,
+          "base_damage": 50,
           "heal_amount": 0,
           "stamina_cost": 34,
           "cooldown": 2,
           "effects": {},
-          "description": "High-speed Electric finisher with a 2-round cooldown."
+          "description": "High-speed Electric finisher on a 2-round cooldown."
         }
       ]
     },
@@ -299,11 +299,11 @@
       "name": "Koffing",
       "type": "Poison",
       "type_id": 5,
-      "hp": 105,
+      "hp": 185,
       "speed": 75,
-      "role": "aoe_specialist",
+      "role": "aoe_poison",
       "provisional": false,
-      "notes": "AoE specialist featuring Poison Gas hitting both foes.",
+      "notes": "AoE Poison specialist whose Poison Gas applies non-waking DoT.",
       "moves": [
         {
           "slot": 0,
@@ -312,12 +312,12 @@
           "type": "Poison",
           "category": "single_attack",
           "target": "enemy",
-          "base_damage": 18,
+          "base_damage": 24,
           "heal_amount": 0,
           "stamina_cost": 10,
           "cooldown": 0,
           "effects": {},
-          "description": "Basic Poison single-target puff."
+          "description": "Basic Poison attack."
         },
         {
           "slot": 1,
@@ -326,7 +326,7 @@
           "type": "Poison",
           "category": "single_attack",
           "target": "enemy",
-          "base_damage": 26,
+          "base_damage": 34,
           "heal_amount": 0,
           "stamina_cost": 20,
           "cooldown": 1,
@@ -340,12 +340,17 @@
           "type": "Poison",
           "category": "aoe_attack",
           "target": "all_enemies",
-          "base_damage": 24,
+          "base_damage": 14,
           "heal_amount": 0,
-          "stamina_cost": 32,
-          "cooldown": 3,
-          "effects": {},
-          "description": "AoE cloud that damages both enemy Pokemon (masking allows target=0 only)."
+          "stamina_cost": 44,
+          "cooldown": 4,
+          "effects": {
+            "poison": {
+              "duration": 2,
+              "dot_damage": 8
+            }
+          },
+          "description": "AoE hitting all enemies and applying 2-round poison (8 DoT/round; does not wake sleep)."
         }
       ]
     },
@@ -355,11 +360,11 @@
       "name": "Geodude",
       "type": "Ground",
       "type_id": 4,
-      "hp": 130,
+      "hp": 230,
       "speed": 50,
       "role": "bruiser_aoe",
       "provisional": false,
-      "notes": "High-HP Ground bruiser with heavy-cooldown Earthquake AoE.",
+      "notes": "High-HP Ground bruiser with Rock Throw coverage and Earthquake AoE.",
       "moves": [
         {
           "slot": 0,
@@ -368,7 +373,7 @@
           "type": "Ground",
           "category": "single_attack",
           "target": "enemy",
-          "base_damage": 16,
+          "base_damage": 21,
           "heal_amount": 0,
           "stamina_cost": 10,
           "cooldown": 0,
@@ -379,15 +384,15 @@
           "slot": 1,
           "id": "geodude_rock_throw",
           "name": "Rock Throw",
-          "type": "Ground",
+          "type": "Rock",
           "category": "single_attack",
           "target": "enemy",
-          "base_damage": 24,
+          "base_damage": 32,
           "heal_amount": 0,
           "stamina_cost": 22,
           "cooldown": 1,
           "effects": {},
-          "description": "Sturdy mid-tier slam (typed Ground for RL observation parity)."
+          "description": "Rock-type mid-tier slam (hits Flying super effectively)."
         },
         {
           "slot": 2,
@@ -396,12 +401,12 @@
           "type": "Ground",
           "category": "aoe_attack",
           "target": "all_enemies",
-          "base_damage": 23,
+          "base_damage": 30,
           "heal_amount": 0,
           "stamina_cost": 42,
           "cooldown": 3,
           "effects": {},
-          "description": "Heavy AoE slam hitting both enemies (masking allows target=0 only)."
+          "description": "Heavy Ground AoE hitting all living enemies."
         }
       ]
     },
@@ -411,7 +416,7 @@
       "name": "Pidgey",
       "type": "Flying",
       "type_id": 6,
-      "hp": 95,
+      "hp": 165,
       "speed": 95,
       "role": "stamina_efficient",
       "provisional": false,
@@ -424,7 +429,7 @@
           "type": "Flying",
           "category": "single_attack",
           "target": "enemy",
-          "base_damage": 17,
+          "base_damage": 22,
           "heal_amount": 0,
           "stamina_cost": 8,
           "cooldown": 0,
@@ -438,7 +443,7 @@
           "type": "Flying",
           "category": "single_attack",
           "target": "enemy",
-          "base_damage": 25,
+          "base_damage": 33,
           "heal_amount": 0,
           "stamina_cost": 16,
           "cooldown": 1,
@@ -452,7 +457,7 @@
           "type": "Flying",
           "category": "single_attack",
           "target": "enemy",
-          "base_damage": 34,
+          "base_damage": 44,
           "heal_amount": 0,
           "stamina_cost": 26,
           "cooldown": 2,
@@ -467,7 +472,7 @@
       "name": "Onix",
       "type": "Rock",
       "type_id": 7,
-      "hp": 125,
+      "hp": 220,
       "speed": 45,
       "role": "slow_wall",
       "provisional": true,
@@ -480,7 +485,7 @@
           "type": "Rock",
           "category": "single_attack",
           "target": "enemy",
-          "base_damage": 18,
+          "base_damage": 24,
           "heal_amount": 0,
           "stamina_cost": 12,
           "cooldown": 0,
@@ -494,7 +499,7 @@
           "type": "Rock",
           "category": "single_attack",
           "target": "enemy",
-          "base_damage": 28,
+          "base_damage": 37,
           "heal_amount": 0,
           "stamina_cost": 24,
           "cooldown": 1,
@@ -508,12 +513,12 @@
           "type": "Rock",
           "category": "aoe_attack",
           "target": "all_enemies",
-          "base_damage": 22,
+          "base_damage": 29,
           "heal_amount": 0,
           "stamina_cost": 38,
           "cooldown": 3,
           "effects": {},
-          "description": "Hurls boulders at both enemies (masking allows target=0 only)."
+          "description": "Hurls boulders at all living enemies."
         }
       ]
     },
@@ -523,7 +528,7 @@
       "name": "Machop",
       "type": "Fighting",
       "type_id": 8,
-      "hp": 105,
+      "hp": 185,
       "speed": 60,
       "role": "physical_bruiser",
       "provisional": true,
@@ -536,7 +541,7 @@
           "type": "Fighting",
           "category": "single_attack",
           "target": "enemy",
-          "base_damage": 21,
+          "base_damage": 28,
           "heal_amount": 0,
           "stamina_cost": 12,
           "cooldown": 0,
@@ -550,7 +555,7 @@
           "type": "Fighting",
           "category": "single_attack",
           "target": "enemy",
-          "base_damage": 27,
+          "base_damage": 36,
           "heal_amount": 0,
           "stamina_cost": 18,
           "cooldown": 1,
@@ -564,7 +569,7 @@
           "type": "Fighting",
           "category": "single_attack",
           "target": "enemy",
-          "base_damage": 42,
+          "base_damage": 55,
           "heal_amount": 0,
           "stamina_cost": 32,
           "cooldown": 2,
@@ -581,7 +586,7 @@
       "name": "Gastly",
       "type": "Ghost",
       "type_id": 9,
-      "hp": 85,
+      "hp": 150,
       "speed": 90,
       "role": "glass_cannon",
       "provisional": true,
@@ -594,7 +599,7 @@
           "type": "Ghost",
           "category": "single_attack",
           "target": "enemy",
-          "base_damage": 18,
+          "base_damage": 24,
           "heal_amount": 0,
           "stamina_cost": 10,
           "cooldown": 0,
@@ -608,12 +613,12 @@
           "type": "Ghost",
           "category": "single_attack",
           "target": "enemy",
-          "base_damage": 26,
+          "base_damage": 34,
           "heal_amount": 0,
           "stamina_cost": 20,
           "cooldown": 1,
           "effects": {},
-          "description": "Consistent spectral burst on a 1-round cooldown."
+          "description": "Consistent spectral burst."
         },
         {
           "slot": 2,
@@ -622,7 +627,7 @@
           "type": "Ghost",
           "category": "single_attack",
           "target": "enemy",
-          "base_damage": 40,
+          "base_damage": 52,
           "heal_amount": 0,
           "stamina_cost": 34,
           "cooldown": 2,
@@ -637,7 +642,7 @@
       "name": "Abra",
       "type": "Psychic",
       "type_id": 10,
-      "hp": 80,
+      "hp": 140,
       "speed": 105,
       "role": "fast_nuke",
       "provisional": true,
@@ -650,7 +655,7 @@
           "type": "Psychic",
           "category": "single_attack",
           "target": "enemy",
-          "base_damage": 19,
+          "base_damage": 25,
           "heal_amount": 0,
           "stamina_cost": 12,
           "cooldown": 0,
@@ -664,7 +669,7 @@
           "type": "Psychic",
           "category": "single_attack",
           "target": "enemy",
-          "base_damage": 27,
+          "base_damage": 36,
           "heal_amount": 0,
           "stamina_cost": 22,
           "cooldown": 1,
@@ -678,7 +683,7 @@
           "type": "Psychic",
           "category": "single_attack",
           "target": "enemy",
-          "base_damage": 44,
+          "base_damage": 59,
           "heal_amount": 0,
           "stamina_cost": 40,
           "cooldown": 3,
@@ -693,7 +698,7 @@
       "name": "Snorlax",
       "type": "Normal",
       "type_id": 11,
-      "hp": 150,
+      "hp": 265,
       "speed": 40,
       "role": "heavy_tank",
       "provisional": true,
@@ -706,7 +711,7 @@
           "type": "Normal",
           "category": "single_attack",
           "target": "enemy",
-          "base_damage": 16,
+          "base_damage": 21,
           "heal_amount": 0,
           "stamina_cost": 10,
           "cooldown": 0,
@@ -721,13 +726,13 @@
           "category": "heal",
           "target": "ally",
           "base_damage": 0,
-          "heal_amount": 32,
-          "stamina_cost": 34,
+          "heal_amount": 46,
+          "stamina_cost": 32,
           "cooldown": 4,
           "effects": {
             "self_only": true
           },
-          "description": "Rest-style self-heal restoring 32 HP (named Slumber to avoid confusion with team Rest)."
+          "description": "Rest-style self-heal restoring 46 HP."
         },
         {
           "slot": 2,
@@ -736,7 +741,7 @@
           "type": "Normal",
           "category": "single_attack",
           "target": "enemy",
-          "base_damage": 30,
+          "base_damage": 40,
           "heal_amount": 0,
           "stamina_cost": 30,
           "cooldown": 2,
@@ -751,11 +756,11 @@
       "name": "Vulpix",
       "type": "Fire",
       "type_id": 0,
-      "hp": 90,
+      "hp": 160,
       "speed": 88,
       "role": "utility_support",
       "provisional": true,
-      "notes": "Faster, lower-burst Fire support with a Will-O-Wisp burn debuff.",
+      "notes": "Fire utility support with Will-O-Wisp burn (wakes sleepers).",
       "moves": [
         {
           "slot": 0,
@@ -764,12 +769,12 @@
           "type": "Fire",
           "category": "single_attack",
           "target": "enemy",
-          "base_damage": 19,
+          "base_damage": 25,
           "heal_amount": 0,
           "stamina_cost": 10,
           "cooldown": 0,
           "effects": {},
-          "description": "Lighter, cheaper Fire poke than Charmander's Ember."
+          "description": "Light, efficient Fire poke."
         },
         {
           "slot": 1,
@@ -778,7 +783,7 @@
           "type": "Fire",
           "category": "single_attack",
           "target": "enemy",
-          "base_damage": 16,
+          "base_damage": 21,
           "heal_amount": 0,
           "stamina_cost": 20,
           "cooldown": 2,
@@ -786,10 +791,10 @@
             "burn": {
               "duration": 3,
               "attack_multiplier": 0.75,
-              "dot_damage": 6
+              "dot_damage": 8
             }
           },
-          "description": "Applies a 3-round burn (-25% outgoing attack damage, 6 DoT per round)."
+          "description": "Applies 3-round burn (-25% atk, 8 DoT/round; wakes sleeping foes)."
         },
         {
           "slot": 2,
@@ -798,12 +803,12 @@
           "type": "Fire",
           "category": "single_attack",
           "target": "enemy",
-          "base_damage": 36,
+          "base_damage": 47,
           "heal_amount": 0,
           "stamina_cost": 26,
           "cooldown": 2,
           "effects": {},
-          "description": "Moderate Fire finisher trading peak burst for faster speed and lower cost."
+          "description": "Agile Fire finisher."
         }
       ]
     },
@@ -813,7 +818,7 @@
       "name": "Staryu",
       "type": "Water",
       "type_id": 1,
-      "hp": 85,
+      "hp": 150,
       "speed": 97,
       "role": "fast_attacker_heal",
       "provisional": true,
@@ -826,7 +831,7 @@
           "type": "Water",
           "category": "single_attack",
           "target": "enemy",
-          "base_damage": 18,
+          "base_damage": 24,
           "heal_amount": 0,
           "stamina_cost": 10,
           "cooldown": 0,
@@ -841,11 +846,11 @@
           "category": "heal",
           "target": "ally",
           "base_damage": 0,
-          "heal_amount": 24,
+          "heal_amount": 34,
           "stamina_cost": 20,
           "cooldown": 2,
           "effects": {},
-          "description": "Mild, low-cost heal restoring 24 HP to self or ally."
+          "description": "Mild, low-cost heal restoring 34 HP to self or ally."
         },
         {
           "slot": 2,
@@ -854,12 +859,448 @@
           "type": "Water",
           "category": "single_attack",
           "target": "enemy",
-          "base_damage": 36,
+          "base_damage": 47,
           "heal_amount": 0,
           "stamina_cost": 32,
           "cooldown": 2,
           "effects": {},
           "description": "Fast Water burst on a 2-round cooldown."
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "slug": "froakie",
+      "name": "Froakie",
+      "type": "Water",
+      "type_id": 1,
+      "hp": 155,
+      "speed": 98,
+      "role": "agile_shield",
+      "provisional": true,
+      "notes": "Fast ninja frog with Normal Quick Attack coverage and a self Shield.",
+      "moves": [
+        {
+          "slot": 0,
+          "id": "froakie_quick_attack",
+          "name": "Quick Attack",
+          "type": "Normal",
+          "category": "single_attack",
+          "target": "enemy",
+          "base_damage": 23,
+          "heal_amount": 0,
+          "stamina_cost": 10,
+          "cooldown": 0,
+          "effects": {},
+          "description": "Fast, low-cost Normal strike."
+        },
+        {
+          "slot": 1,
+          "id": "froakie_water_pulse",
+          "name": "Water Pulse",
+          "type": "Water",
+          "category": "single_attack",
+          "target": "enemy",
+          "base_damage": 42,
+          "heal_amount": 0,
+          "stamina_cost": 24,
+          "cooldown": 1,
+          "effects": {},
+          "description": "Agile Water burst."
+        },
+        {
+          "slot": 2,
+          "id": "froakie_detect",
+          "name": "Detect",
+          "type": "Fighting",
+          "category": "shield",
+          "target": "ally",
+          "base_damage": 0,
+          "heal_amount": 0,
+          "stamina_cost": 18,
+          "cooldown": 2,
+          "effects": {
+            "self_only": true,
+            "shield": {
+              "duration": 1,
+              "damage_multiplier": 0.5
+            }
+          },
+          "description": "Halves incoming attack damage to self for 1 round."
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "slug": "chikorita",
+      "name": "Chikorita",
+      "type": "Grass",
+      "type_id": 2,
+      "hp": 190,
+      "speed": 66,
+      "role": "status_controller",
+      "provisional": true,
+      "notes": "Sleep + Poison synergy specialist (poison DoT does not wake sleepers).",
+      "moves": [
+        {
+          "slot": 0,
+          "id": "chikorita_razor_leaf",
+          "name": "Razor Leaf",
+          "type": "Grass",
+          "category": "single_attack",
+          "target": "enemy",
+          "base_damage": 26,
+          "heal_amount": 0,
+          "stamina_cost": 10,
+          "cooldown": 0,
+          "effects": {},
+          "description": "Crisp basic Grass attack."
+        },
+        {
+          "slot": 1,
+          "id": "chikorita_sleep_powder",
+          "name": "Sleep Powder",
+          "type": "Grass",
+          "category": "status",
+          "target": "enemy",
+          "base_damage": 0,
+          "heal_amount": 0,
+          "stamina_cost": 26,
+          "cooldown": 3,
+          "effects": {
+            "sleep": {
+              "duration": 3
+            }
+          },
+          "description": "Puts an enemy to sleep for 3 rounds unless hit by an attack or burn."
+        },
+        {
+          "slot": 2,
+          "id": "chikorita_poison_powder",
+          "name": "Poison Powder",
+          "type": "Poison",
+          "category": "status",
+          "target": "enemy",
+          "base_damage": 0,
+          "heal_amount": 0,
+          "stamina_cost": 16,
+          "cooldown": 2,
+          "effects": {
+            "poison": {
+              "duration": 3,
+              "dot_damage": 16
+            }
+          },
+          "description": "Applies 3-round poison (16 DoT/round; does not wake sleeping foes)."
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "slug": "jigglypuff",
+      "name": "Jigglypuff",
+      "type": "Normal",
+      "type_id": 11,
+      "hp": 215,
+      "speed": 55,
+      "role": "sleep_support",
+      "provisional": true,
+      "notes": "Bulky Normal support with Sing sleep and Wish ally heal.",
+      "moves": [
+        {
+          "slot": 0,
+          "id": "jigglypuff_pound",
+          "name": "Pound",
+          "type": "Normal",
+          "category": "single_attack",
+          "target": "enemy",
+          "base_damage": 20,
+          "heal_amount": 0,
+          "stamina_cost": 10,
+          "cooldown": 0,
+          "effects": {},
+          "description": "Basic Normal slap."
+        },
+        {
+          "slot": 1,
+          "id": "jigglypuff_sing",
+          "name": "Sing",
+          "type": "Normal",
+          "category": "status",
+          "target": "enemy",
+          "base_damage": 0,
+          "heal_amount": 0,
+          "stamina_cost": 24,
+          "cooldown": 3,
+          "effects": {
+            "sleep": {
+              "duration": 3
+            }
+          },
+          "description": "Puts an enemy to sleep for 3 rounds unless hit by an attack or burn."
+        },
+        {
+          "slot": 2,
+          "id": "jigglypuff_wish",
+          "name": "Wish",
+          "type": "Normal",
+          "category": "heal",
+          "target": "ally",
+          "base_damage": 0,
+          "heal_amount": 48,
+          "stamina_cost": 26,
+          "cooldown": 3,
+          "effects": {},
+          "description": "Restores 48 HP to self or ally."
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "slug": "voltorb",
+      "name": "Voltorb",
+      "type": "Electric",
+      "type_id": 3,
+      "hp": 150,
+      "speed": 102,
+      "role": "fast_shield_nuke",
+      "provisional": true,
+      "notes": "Blazing fast Electric unit with ally Light Screen shield and Thunder.",
+      "moves": [
+        {
+          "slot": 0,
+          "id": "voltorb_spark",
+          "name": "Spark",
+          "type": "Electric",
+          "category": "single_attack",
+          "target": "enemy",
+          "base_damage": 23,
+          "heal_amount": 0,
+          "stamina_cost": 10,
+          "cooldown": 0,
+          "effects": {},
+          "description": "Fast Electric poke."
+        },
+        {
+          "slot": 1,
+          "id": "voltorb_light_screen",
+          "name": "Light Screen",
+          "type": "Electric",
+          "category": "shield",
+          "target": "ally",
+          "base_damage": 0,
+          "heal_amount": 0,
+          "stamina_cost": 22,
+          "cooldown": 2,
+          "effects": {
+            "shield": {
+              "duration": 1,
+              "damage_multiplier": 0.5
+            }
+          },
+          "description": "Shields self or an ally, halving incoming attack damage for 1 round."
+        },
+        {
+          "slot": 2,
+          "id": "voltorb_thunder",
+          "name": "Thunder",
+          "type": "Electric",
+          "category": "single_attack",
+          "target": "enemy",
+          "base_damage": 56,
+          "heal_amount": 0,
+          "stamina_cost": 38,
+          "cooldown": 3,
+          "effects": {},
+          "description": "Heavy high-speed Electric nuke."
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "slug": "chimchar",
+      "name": "Chimchar",
+      "type": "Fire",
+      "type_id": 0,
+      "hp": 165,
+      "speed": 92,
+      "role": "mixed_striker",
+      "provisional": true,
+      "notes": "Fast Fire striker with Fighting Mach Punch coverage and burn Flame Wheel.",
+      "moves": [
+        {
+          "slot": 0,
+          "id": "chimchar_ember",
+          "name": "Ember",
+          "type": "Fire",
+          "category": "single_attack",
+          "target": "enemy",
+          "base_damage": 24,
+          "heal_amount": 0,
+          "stamina_cost": 10,
+          "cooldown": 0,
+          "effects": {},
+          "description": "Fast Fire poke."
+        },
+        {
+          "slot": 1,
+          "id": "chimchar_mach_punch",
+          "name": "Mach Punch",
+          "type": "Fighting",
+          "category": "single_attack",
+          "target": "enemy",
+          "base_damage": 35,
+          "heal_amount": 0,
+          "stamina_cost": 20,
+          "cooldown": 1,
+          "effects": {},
+          "description": "Fighting-type strike (covers Rock and Normal)."
+        },
+        {
+          "slot": 2,
+          "id": "chimchar_flame_wheel",
+          "name": "Flame Wheel",
+          "type": "Fire",
+          "category": "single_attack",
+          "target": "enemy",
+          "base_damage": 44,
+          "heal_amount": 0,
+          "stamina_cost": 30,
+          "cooldown": 2,
+          "effects": {
+            "burn": {
+              "duration": 2,
+              "attack_multiplier": 0.75,
+              "dot_damage": 8
+            }
+          },
+          "description": "Fire rush that burns the target for 2 rounds (8 DoT/round; wakes sleepers)."
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "slug": "cubone",
+      "name": "Cubone",
+      "type": "Ground",
+      "type_id": 4,
+      "hp": 195,
+      "speed": 68,
+      "role": "shield_bruiser",
+      "provisional": true,
+      "notes": "Sturdy Ground bruiser with Normal Headbutt and self Protect shield.",
+      "moves": [
+        {
+          "slot": 0,
+          "id": "cubone_headbutt",
+          "name": "Headbutt",
+          "type": "Normal",
+          "category": "single_attack",
+          "target": "enemy",
+          "base_damage": 23,
+          "heal_amount": 0,
+          "stamina_cost": 10,
+          "cooldown": 0,
+          "effects": {},
+          "description": "Reliable Normal-type strike."
+        },
+        {
+          "slot": 1,
+          "id": "cubone_bonemerang",
+          "name": "Bonemerang",
+          "type": "Ground",
+          "category": "single_attack",
+          "target": "enemy",
+          "base_damage": 39,
+          "heal_amount": 0,
+          "stamina_cost": 24,
+          "cooldown": 1,
+          "effects": {},
+          "description": "Solid Ground strike."
+        },
+        {
+          "slot": 2,
+          "id": "cubone_protect",
+          "name": "Protect",
+          "type": "Normal",
+          "category": "shield",
+          "target": "ally",
+          "base_damage": 0,
+          "heal_amount": 0,
+          "stamina_cost": 18,
+          "cooldown": 2,
+          "effects": {
+            "self_only": true,
+            "shield": {
+              "duration": 1,
+              "damage_multiplier": 0.5
+            }
+          },
+          "description": "Halves incoming attack damage to self for 1 round."
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "slug": "riolu",
+      "name": "Riolu",
+      "type": "Fighting",
+      "type_id": 8,
+      "hp": 180,
+      "speed": 87,
+      "role": "agile_fighter",
+      "provisional": true,
+      "notes": "Fast Fighting striker with Endure shield and Close Combat recoil nuke.",
+      "moves": [
+        {
+          "slot": 0,
+          "id": "riolu_mach_punch",
+          "name": "Mach Punch",
+          "type": "Fighting",
+          "category": "single_attack",
+          "target": "enemy",
+          "base_damage": 28,
+          "heal_amount": 0,
+          "stamina_cost": 10,
+          "cooldown": 0,
+          "effects": {},
+          "description": "Quick low-cost Fighting jab."
+        },
+        {
+          "slot": 1,
+          "id": "riolu_endure",
+          "name": "Endure",
+          "type": "Fighting",
+          "category": "shield",
+          "target": "ally",
+          "base_damage": 0,
+          "heal_amount": 0,
+          "stamina_cost": 18,
+          "cooldown": 2,
+          "effects": {
+            "self_only": true,
+            "shield": {
+              "duration": 1,
+              "damage_multiplier": 0.5
+            }
+          },
+          "description": "Halves incoming attack damage to self for 1 round."
+        },
+        {
+          "slot": 2,
+          "id": "riolu_close_combat",
+          "name": "Close Combat",
+          "type": "Fighting",
+          "category": "single_attack",
+          "target": "enemy",
+          "base_damage": 54,
+          "heal_amount": 0,
+          "stamina_cost": 34,
+          "cooldown": 2,
+          "effects": {
+            "recoil_ratio": 0.15
+          },
+          "description": "All-out Fighting assault with 15% self-recoil of actual HP removed."
         }
       ]
     }

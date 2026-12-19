@@ -21,11 +21,11 @@ from pokedojo.rl.pure_rl import PureRLTrainer
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Train PokeDojo pure-Python RL tiers")
-    parser.add_argument("--low", type=int, default=800, help="Stage 1 battles for Low checkpoint")
-    parser.add_argument("--medium", type=int, default=5000, help="Total Stage 1 battles for Medium checkpoint")
-    parser.add_argument("--large", type=int, default=15000, help="Total Stage 1 battles for Large checkpoint")
-    parser.add_argument("--stage2-med", type=int, default=150, help="Stage 2 tournaments for Medium checkpoint")
-    parser.add_argument("--stage2-large", type=int, default=450, help="Additional Stage 2 tournaments for Large checkpoint")
+    parser.add_argument("--low", type=int, default=80, help="Stage 1 battles for Low checkpoint")
+    parser.add_argument("--medium", type=int, default=800, help="Total Stage 1 battles for Medium checkpoint")
+    parser.add_argument("--large", type=int, default=3000, help="Total Stage 1 battles for Large checkpoint")
+    parser.add_argument("--stage2-med", type=int, default=40, help="Stage 2 tournaments for Medium checkpoint")
+    parser.add_argument("--stage2-large", type=int, default=160, help="Additional Stage 2 tournaments for Large checkpoint")
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
 
