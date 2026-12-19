@@ -19,7 +19,7 @@ def main() -> None:
         shutil.copy2(src, dst)
         print(f"Copied {src.relative_to(ROOT)} -> {dst.relative_to(ROOT)}")
 
-    for tier in ("low", "medium", "large"):
+    for tier in ("low", "medium", "large", "bitconjurer"):
         src = ROOT / "models" / f"rl_{tier}.json"
         if src.exists():
             dst = DOCS / "models" / src.name

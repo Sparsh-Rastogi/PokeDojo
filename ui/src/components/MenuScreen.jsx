@@ -88,6 +88,7 @@ export default function MenuScreen({ state, onStart, loading }) {
               <option value="low">RL-Low ({models.low || '—'})</option>
               <option value="medium">RL-Medium ({models.medium || '—'})</option>
               <option value="large">RL-Large ({models.large || '—'})</option>
+              <option value="bitconjurer">RL-BitConjurer (H-PPO · {models.bitconjurer || '—'})</option>
             </select>
             <button
               className="px-btn accent lg"

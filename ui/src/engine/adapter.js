@@ -56,12 +56,20 @@ function createStaticEngine() {
   }
 
   function modelLabel(tier) {
+    if (tier === 'bitconjurer') {
+      return MODELS.bitconjurer && MODELS.bitconjurer.format === PD.HIER_PPO_FORMAT ? 'hier_ppo_v6' : 'random fallback';
+    }
     return MODELS[tier] && MODELS[tier].format === PD.A2C_FORMAT ? 'trained' : 'random fallback';
   }
 
   function makeOpponent(tier, label) {
     if (tier === 'random') return new PD.RandomAgent(label || 'Random Bot');
     if (tier === 'heuristic') return new PD.HeuristicBot(label || 'Heuristic Bot');
+    if (tier === 'bitconjurer') {
+      const m = MODELS.bitconjurer;
+      if (m && m.format === PD.HIER_PPO_FORMAT) return new PD.BitConjurerAgent(label || 'RL-BitConjurer', m, true);
+      return new PD.RandomAgent(label || 'RL-BitConjurer (untrained)');
+    }
     const m = MODELS[tier];
     if (m && m.format === PD.A2C_FORMAT) return new PD.RLAgent(label || `RL-${tier}`, m, false);
     return new PD.RandomAgent(label || `${label || 'RL'} (untrained)`);
@@ -146,6 +154,7 @@ function createStaticEngine() {
         low: modelLabel('low'),
         medium: modelLabel('medium'),
         large: modelLabel('large'),
+        bitconjurer: modelLabel('bitconjurer'),
       },
     };
 
@@ -297,15 +306,16 @@ function createStaticEngine() {
   async function ensureLoaded() {
     if (DATA) return;
     PD = await loadScript('./engine.js');
-    const [pokeJson, cfgJson, low, med, large] = await Promise.all([
+    const [pokeJson, cfgJson, low, med, large, bitconjurer] = await Promise.all([
       fetch('./data/pokemon.json').then((r) => r.json()),
       fetch('./data/config.json').then((r) => r.json()),
       fetch('./models/rl_low.json').then((r) => (r.ok ? r.json() : null)).catch(() => null),
       fetch('./models/rl_medium.json').then((r) => (r.ok ? r.json() : null)).catch(() => null),
       fetch('./models/rl_large.json').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      fetch('./models/rl_bitconjurer.json').then((r) => (r.ok ? r.json() : null)).catch(() => null),
     ]);
     DATA = PD.buildGameData(pokeJson, cfgJson);
-    MODELS = { low, medium: med, large };
+    MODELS = { low, medium: med, large, bitconjurer };
   }
 
   return {

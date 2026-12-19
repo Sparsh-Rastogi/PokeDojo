@@ -310,6 +310,8 @@ class WebGameSession:
                 models_status[tier] = "missing"
             else:
                 models_status[tier] = RLAgent(tier, p).backend
+        bc_path = MODELS_DIR / "rl_bitconjurer.pt"
+        models_status["bitconjurer"] = "hier_ppo_v6" if bc_path.exists() else "missing"
 
         payload: Dict[str, Any] = {
             "screen": self.screen,
