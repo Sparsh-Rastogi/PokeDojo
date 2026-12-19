@@ -15,6 +15,7 @@ from urllib.parse import urlparse
 
 from .actions import REST_ACTION_INDEX, decode_slot_action, legal_indices
 from .agents import HeuristicBot, RLAgent, RandomAgent
+from .agents.bitconjurer_agent import BitConjurerAgent
 from .battle import Battle
 from .config import GameData, load_game_data
 from .draft import DraftManager
@@ -53,6 +54,8 @@ def _build_opponent(tier: str):
         return RLAgent("RL-Medium", _find_model("medium"))
     if tier == "large":
         return RLAgent("RL-Large", _find_model("large"))
+    if tier == "bitconjurer":
+        return BitConjurerAgent("RL-BitConjurer", MODELS_DIR / "rl_bitconjurer.pt", deterministic=False)
     raise ValueError(f"Unknown opponent tier: {tier}")
 
 

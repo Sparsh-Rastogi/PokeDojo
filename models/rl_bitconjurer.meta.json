@@ -1,0 +1,32 @@
+{
+  "format": "pokedojo_hier_ppo_v6",
+  "opt_def_version": 6,
+  "arch_config": {
+    "manager_state_dim": 32,
+    "manager_opt_feat_dim": 9,
+    "worker_state_dim": 14,
+    "worker_action_dim": 29,
+    "draft_cand_dim": 28,
+    "num_options": 5
+  },
+  "param_count": 18121,
+  "metadata": {
+    "tier": "bitconjurer",
+    "version": 6,
+    "algorithm": "Option-Aware Decoupled H-PPO v6 (Fast 9d Manager + Real Eval Selection)",
+    "battle_episodes": 2086,
+    "tournament_episodes": 243,
+    "ppo_updates": 95,
+    "elapsed_sec": 243.83,
+    "budget_sec": 240.0,
+    "seed": 42,
+    "final_mean_ep_reward": 2.248,
+    "final_battle_win_rate": 0.58,
+    "final_tourn_pts": 2.4,
+    "final_tourn_win_rate": 0.25,
+    "self_play_snapshots": 8,
+    "manager_skip_max": 1.0901,
+    "worker_skip_max": 1.2808,
+    "draft_skip_max": 0.5051
+  }
+}
