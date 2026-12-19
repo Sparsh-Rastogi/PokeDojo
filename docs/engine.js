@@ -968,11 +968,341 @@
     }
   }
 
+  const HIER_PPO_FORMAT = "pokedojo_hier_ppo_v6";
+  const OPT_AGG_KO = 0;
+  const OPT_AOE = 1;
+  const OPT_CTRL = 2;
+  const OPT_SUSTAIN = 3;
+  const OPT_REST = 4;
+  const NUM_OPTS = 5;
+
+  function _matVecTanh(x, pair) {
+    const W = pair[0], b = pair[1];
+    const out = new Array(W[0].length);
+    for (let j = 0; j < W[0].length; j++) {
+      let s = b ? b[j] : 0;
+      for (let i = 0; i < x.length; i++) s += x[i] * W[i][j];
+      out[j] = Math.tanh(s);
+    }
+    return out;
+  }
+
+  function _matVecLin(x, pair) {
+    const W = pair[0], b = pair[1];
+    const out = new Array(W[0].length);
+    for (let j = 0; j < W[0].length; j++) {
+      let s = b ? b[j] : 0;
+      for (let i = 0; i < x.length; i++) s += x[i] * W[i][j];
+      out[j] = s;
+    }
+    return out;
+  }
+
+  class _BCRoundPlan {
+    constructor() { this.key = null; this.reset(null); }
+    reset(key) {
+      this.key = key;
+      this.chosen = new Set();
+      this.enemyAtk = [0, 0, 0];
+      this.allySup = new Set();
+      this.enemySlp = new Set();
+      this.optCnt = [0, 0, 0, 0, 0];
+    }
+    ensureFresh(battle, side, slot) {
+      const key = `${side}:${battle.roundNumber}:${battle}`;
+      if (this.key !== key || this.chosen.has(slot)) this.reset(key);
+    }
+    record(battle, side, slot, opt, idx) {
+      this.chosen.add(slot);
+      this.optCnt[opt] += 1;
+      if (idx === REST_ACTION_INDEX) return;
+      const act = decodeSlotAction(idx, slot);
+      const mv = battle.teams[side][slot].moves[act.moveSlot];
+      const opp = battle.teams[1 - side];
+      if (mv.isHeal || mv.isShield) this.allySup.add(act.targetSlot);
+      else if (mv.isAoE && mv.isAttack) {
+        for (let i = 0; i < opp.length; i++) if (opp[i].hp > 0) this.enemyAtk[i] += 1;
+      } else if (mv.isAttack) {
+        this.enemyAtk[act.targetSlot] += 1;
+      }
+      if (mv.effects && mv.effects.sleep) {
+        if (mv.isAoE) { for (let i = 0; i < opp.length; i++) if (opp[i].hp > 0) this.enemySlp.add(i); }
+        else this.enemySlp.add(act.targetSlot);
+      }
+    }
+  }
+
+  function _bcBuildOptionMasks(battle, side, actorSlot, baseMask) {
+    const optActs = [[], [], [], [], []];
+    const actor = battle.teams[side][actorSlot];
+    for (const idx of legalIndices(baseMask)) {
+      if (idx === REST_ACTION_INDEX) { optActs[OPT_REST].push(idx); continue; }
+      const act = decodeSlotAction(idx, actorSlot);
+      const mv = actor.moves[act.moveSlot];
+      if (mv.isHeal || mv.isShield) optActs[OPT_SUSTAIN].push(idx);
+      else if (mv.isStatus) optActs[OPT_CTRL].push(idx);
+      else if (mv.isAttack && mv.isAoE) optActs[OPT_AOE].push(idx);
+      else if (mv.isAttack) optActs[OPT_AGG_KO].push(idx);
+    }
+    return [optActs.map((a) => a.length > 0), optActs];
+  }
+
+  function _bcExtractWorkerActionFeats(battle, side, actorSlot, idx, plan) {
+    const base = extractActionFeatures(battle, side, actorSlot, idx);
+    if (idx === REST_ACTION_INDEX) return base.concat([0, 0, 0, 0, 0]);
+    const act = decodeSlotAction(idx, actorSlot);
+    const own = battle.teams[side], opp = battle.teams[1 - side];
+    const mv = own[actorSlot].moves[act.moveSlot];
+    let pFocus = 0, fDrop = 0, aSup = 0, eSlp = 0;
+    const cdAfter = (mv.cooldown || 0) / 3;
+    if (mv.isHeal || mv.isShield) {
+      aSup = plan.allySup.has(act.targetSlot) ? 1 : 0;
+    } else if (mv.isAttack) {
+      if (mv.isAoE) {
+        const liv = [];
+        for (let i = 0; i < opp.length; i++) if (opp[i].hp > 0) liv.push(i);
+        if (liv.length) {
+          const avg = liv.reduce((a, i) => a + plan.enemyAtk[i], 0) / liv.length;
+          pFocus = Math.min(1.5, avg / 2);
+          fDrop = 1 - battle.cfg.battle.focusMultiplier(Math.round(avg) + 1);
+        }
+      } else {
+        const cnt = plan.enemyAtk[act.targetSlot];
+        pFocus = Math.min(1.5, cnt / 2);
+        fDrop = 1 - battle.cfg.battle.focusMultiplier(cnt + 1);
+      }
+    }
+    if (mv.effects && mv.effects.sleep) {
+      if (mv.isAoE) eSlp = opp.some((p, i) => p.hp > 0 && plan.enemySlp.has(i)) ? 1 : 0;
+      else eSlp = plan.enemySlp.has(act.targetSlot) ? 1 : 0;
+    }
+    return base.concat([pFocus, fDrop, aSup, eSlp, cdAfter]);
+  }
+
+  function _bcExtractManagerAndOptFeats(battle, side, actorSlot, baseS, optActs, plan) {
+    const own = battle.teams[side], opp = battle.teams[1 - side];
+    const actor = own[actorSlot];
+    const maxSt = Math.max(1, battle.cfg.stamina.max);
+    const ownLiv = own.filter((p) => p.hp > 0);
+    const oppLiv = opp.filter((p) => p.hp > 0);
+    const stRatio = actor.stamina / maxSt;
+    const cds = actor.cooldowns || [0, 0, 0];
+    const actorCtx = [
+      actor.hp / actor.max_hp, stRatio,
+      (cds[0] || 0) / 3, (cds[1] || 0) / 3, (cds[2] || 0) / 3,
+      actor.speed / 105,
+      actor.sleep_turns > 0 ? 1 : 0,
+      actor.poison !== null ? 1 : 0,
+      actor.burn !== null ? 1 : 0,
+      actor.shield !== null ? 1 : 0,
+    ];
+    const stCfg = battle.cfg.stamina;
+    const stamCoef = stCfg.coef_base + actor.stamina / stCfg.coef_divisor;
+    const burnMult = actor.burn !== null ? actor.burn.attack_multiplier : 1;
+    const nLivOpp = oppLiv.length;
+
+    const optFeats = Array.from({ length: NUM_OPTS }, () => new Array(9).fill(0));
+    let canKoAny = false;
+
+    if (optActs[OPT_REST].length) {
+      optFeats[OPT_REST][5] = Math.max(0, 1 - stRatio);
+      optFeats[OPT_REST][8] = stRatio >= 0.45 ? 1 : 0;
+    }
+    for (const o of [OPT_AGG_KO, OPT_AOE]) {
+      const acts = optActs[o];
+      if (!acts.length) continue;
+      let bd = 0, bko = 0, badv = -1, bst = 0, mcost = 1, mwake = 1.5;
+      for (const idx of acts) {
+        const act = decodeSlotAction(idx, actorSlot);
+        const mv = actor.moves[act.moveSlot];
+        const cost = mv.stamina_cost / maxSt;
+        if (cost < mcost) mcost = cost;
+        const tgts = mv.isAoE ? oppLiv : [opp[act.targetSlot]];
+        let totD = 0, koC = 0, advS = 0, stV = 0, wk = 0;
+        for (const tgt of tgts) {
+          const tm = battle.data.typeModifier(mv.type, tgt.type);
+          const sm = tgt.shield ? tgt.shield.damage_multiplier : 1;
+          const ed = mv.base_damage * tm * stamCoef * burnMult * sm;
+          const hr = tgt.hp / tgt.max_hp;
+          totD += Math.min(tgt.hp, ed);
+          advS += tm - 1;
+          if (ed >= tgt.hp) koC += 1;
+          else if (tgt.sleep_turns > 0) wk += 1;
+          if (mv.effects.poison && !tgt.poison) stV += hr * (tgt.sleep_turns > 0 ? 1.5 : 1);
+          if (mv.effects.burn && !tgt.burn && tgt.sleep_turns <= 0) stV += hr;
+        }
+        const nd = totD / 100;
+        if (nd > bd) bd = nd;
+        if (koC > bko) bko = koC;
+        const avgAdv = advS / Math.max(1, tgts.length);
+        if (avgAdv > badv) badv = avgAdv;
+        if (stV > bst) bst = stV;
+        if (wk < mwake) mwake = wk;
+      }
+      if (o === OPT_AGG_KO && bko >= 0.99) canKoAny = true;
+      optFeats[o][0] = bd; optFeats[o][1] = Math.min(1.5, bko); optFeats[o][2] = badv;
+      optFeats[o][4] = Math.min(1.5, bst); optFeats[o][6] = mcost; optFeats[o][7] = mwake;
+    }
+    if (optActs[OPT_CTRL].length) {
+      let bst = 0, mcost = 1;
+      for (const idx of optActs[OPT_CTRL]) {
+        const act = decodeSlotAction(idx, actorSlot);
+        const mv = actor.moves[act.moveSlot];
+        const cost = mv.stamina_cost / maxSt;
+        if (cost < mcost) mcost = cost;
+        const tgt = opp[act.targetSlot];
+        const hr = tgt.hp / tgt.max_hp;
+        let val = 0;
+        if (mv.effects.sleep && tgt.sleep_turns <= 0 && !tgt.burn) val += 1 + hr * (tgt.speed / 105);
+        if (mv.effects.poison && !tgt.poison) val += hr * (tgt.sleep_turns > 0 ? 1.5 : 1);
+        if (val > bst) bst = val;
+      }
+      optFeats[OPT_CTRL][4] = Math.min(2, bst); optFeats[OPT_CTRL][6] = mcost;
+    }
+    if (optActs[OPT_SUSTAIN].length) {
+      let bh = 0, mcost = 1;
+      for (const idx of optActs[OPT_SUSTAIN]) {
+        const act = decodeSlotAction(idx, actorSlot);
+        const mv = actor.moves[act.moveSlot];
+        const cost = mv.stamina_cost / maxSt;
+        if (cost < mcost) mcost = cost;
+        const ally = own[act.targetSlot];
+        const hr = ally.hp / ally.max_hp;
+        let val = 0;
+        if (mv.isHeal) {
+          const eff = Math.min(ally.max_hp - ally.hp, mv.heal_amount) / 100;
+          val = eff + eff * (1 - hr) * 1.5;
+        } else {
+          val = ally.shield === null ? (nLivOpp / 3 + (1 - hr)) : -1;
+        }
+        if (val > bh) bh = val;
+      }
+      optFeats[OPT_SUSTAIN][3] = bh; optFeats[OPT_SUSTAIN][6] = mcost;
+    }
+    const minAllyHp = ownLiv.length ? Math.min(...ownLiv.map((p) => p.hp / p.max_hp)) : 0;
+    const ownAvgSt = ownLiv.length ? ownLiv.reduce((a, p) => a + p.stamina, 0) / (ownLiv.length * maxSt) : 0;
+    const sH = baseS.concat(actorCtx, [
+      canKoAny ? 1 : 0, optActs[OPT_AOE].length ? 1 : 0, minAllyHp, ownAvgSt,
+      plan.chosen.size / 2, plan.optCnt[OPT_REST] / 2, plan.optCnt[OPT_AOE] / 2, plan.optCnt[OPT_SUSTAIN] / 2,
+    ]);
+    return [sH, optFeats];
+  }
+
+  function _bcExtractDraftCandsV2(draft, playerId, validIds) {
+    const data = draft.data;
+    const own = draft.picks[playerId].map((id) => data.getPokemon(id));
+    let oppCount = 0;
+    for (let o = 0; o < draft.picks.length; o++) if (o !== playerId) oppCount += draft.picks[o].length;
+    const ownWeak = new Set();
+    for (const op of own) for (const w of data.weaknessesOf(op.type)) ownWeak.add(w);
+    const ctx = [
+      draft.pickIndex / Math.max(1, draft.snakeOrder.length - 1),
+      own.length / Math.max(1, draft.teamSize || 3),
+      oppCount / 12,
+      own.some((p) => p.moves.some((m) => m.isHeal)) ? 1 : 0,
+      own.some((p) => p.moves.some((m) => m.isShield)) ? 1 : 0,
+      own.some((p) => p.moves.some((m) => m.isAoE)) ? 1 : 0,
+      own.some((p) => p.moves.some((m) => m.effects && m.effects.sleep)) ? 1 : 0,
+      own.some((p) => p.moves.some((m) => m.effects && m.effects.poison)) ? 1 : 0,
+      own.some((p) => p.moves.some((m) => m.effects && m.effects.burn)) ? 1 : 0,
+    ];
+    return validIds.map((pid) => {
+      const base = extractDraftFeatures(draft, playerId, pid);
+      const p = data.getPokemon(pid);
+      const hasPsn = p.moves.some((m) => m.effects && m.effects.poison) ? 1 : 0;
+      const hasBrn = p.moves.some((m) => m.effects && m.effects.burn) ? 1 : 0;
+      const hasLs = p.moves.some((m) => Number(m.effects && m.effects.lifesteal_ratio || 0) > 0) ? 1 : 0;
+      const hasRc = p.moves.some((m) => Number(m.effects && m.effects.recoil_ratio || 0) > 0) ? 1 : 0;
+      const sharedWk = data.weaknessesOf(p.type).filter((w) => ownWeak.has(w)).length / 3;
+      return ctx.concat(base, [hasPsn, hasBrn, hasLs, hasRc, sharedWk]);
+    });
+  }
+
+  class BitConjurerAgent {
+    constructor(name, modelJson, deterministic = true) {
+      this.name = name;
+      this.deterministic = deterministic;
+      this.compatible = Boolean(modelJson && modelJson.format === HIER_PPO_FORMAT && modelJson.weights);
+      this.w = this.compatible ? modelJson.weights : null;
+      this._plan = new _BCRoundPlan();
+    }
+    _pick(valid, scores, rng) {
+      if (this.deterministic) {
+        let bk = 0; for (let k = 1; k < scores.length; k++) if (scores[k] > scores[bk]) bk = k;
+        return valid[bk];
+      }
+      let maxS = -Infinity; for (const s of scores) if (s > maxS) maxS = s;
+      const exps = scores.map((s) => Math.exp(Math.max(-30, Math.min(30, s - maxS))));
+      const sum = exps.reduce((a, b) => a + b, 0) || 1;
+      const r = rng(); let acc = 0;
+      for (let k = 0; k < exps.length; k++) { acc += exps[k] / sum; if (r <= acc) return valid[k]; }
+      return valid[valid.length - 1];
+    }
+    selectDraftPick(draft, playerId, mask, rng) {
+      const valid = legalIndices(mask).filter((i) => i < draft.data.poolSize);
+      if (valid.length <= 1 || !this.compatible) return randChoice(valid, rng);
+      const cands = _bcExtractDraftCandsV2(draft, playerId, valid);
+      const w = this.w;
+      const scores = cands.map((cf) => {
+        const skip = dot(w.d_skip, cf);
+        let h = _matVecTanh(cf, w.dm0);
+        h = _matVecTanh(h, w.dm2);
+        return skip + _matVecLin(h, w.dm4)[0];
+      });
+      return this._pick(valid, scores, rng);
+    }
+    selectSlotAction(battle, side, actorSlot, mask, rng) {
+      this._plan.ensureFresh(battle, side, actorSlot);
+      const validAll = legalIndices(mask);
+      if (validAll.length <= 1 || !this.compatible) {
+        const idx = validAll.length === 1 ? validAll[0] : randChoice(validAll, rng);
+        this._plan.record(battle, side, actorSlot, OPT_REST, idx);
+        return decodeSlotAction(idx, actorSlot);
+      }
+      const [optMask, optActs] = _bcBuildOptionMasks(battle, side, actorSlot, mask);
+      const baseS = extractStateFeatures(battle, side);
+      const [sH, optFeats] = _bcExtractManagerAndOptFeats(battle, side, actorSlot, baseS, optActs, this._plan);
+      const w = this.w;
+
+      let mh = _matVecTanh(sH, w.mse0);
+      mh = _matVecTanh(mh, w.mse2);
+      const legalOpts = [];
+      const optScores = [];
+      for (let o = 0; o < NUM_OPTS; o++) {
+        if (!optMask[o]) continue;
+        legalOpts.push(o);
+        const skip = dot(w.m_skip, optFeats[o]);
+        const inp = mh.concat(optFeats[o], w.m_oe[o]);
+        const h1 = _matVecTanh(inp, w.mmlp0);
+        optScores.push(skip + _matVecLin(h1, w.mmlp2)[0]);
+      }
+      const optId = this._pick(legalOpts, optScores, rng);
+      const aValid = optActs[optId];
+      let idx;
+      if (aValid.length === 1) {
+        idx = aValid[0];
+      } else {
+        const wh0 = _matVecTanh(baseS.concat(w.w_oe[optId]), w.wse0);
+        const wh = _matVecTanh(wh0, w.wse2);
+        const ob = w.w_ob[optId];
+        const aScores = aValid.map((ai) => {
+          const af = _bcExtractWorkerActionFeats(battle, side, actorSlot, ai, this._plan);
+          const skip = dot(w.w_skip, af) + dot(ob, af);
+          const h1 = _matVecTanh(wh.concat(af), w.wmlp0);
+          return skip + _matVecLin(h1, w.wmlp2)[0];
+        });
+        idx = this._pick(aValid, aScores, rng);
+      }
+      this._plan.record(battle, side, actorSlot, optId, idx);
+      return decodeSlotAction(idx, actorSlot);
+    }
+  }
+
   return {
-    DRAFT_ACTION_COUNT, TEAM_SIZE, BATTLE_ACTION_OFFSET, REST_ACTION_INDEX, TOTAL_ACTION_COUNT, OBS_DIM, A2C_FORMAT,
+    DRAFT_ACTION_COUNT, TEAM_SIZE, BATTLE_ACTION_OFFSET, REST_ACTION_INDEX, TOTAL_ACTION_COUNT, OBS_DIM, A2C_FORMAT, HIER_PPO_FORMAT,
     buildGameData, encodeSlotAction, decodeSlotAction, computeDraftMask, computeSlotMask, legalIndices,
     DraftManager, Battle, Tournament, encodeDraftObservation, encodeSlotObservation, collectTeamActions,
     extractStateFeatures, extractActionFeatures, extractDraftFeatures,
-    RandomAgent, HeuristicBot, RLAgent,
+    RandomAgent, HeuristicBot, RLAgent, BitConjurerAgent,
   };
 });
