@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import mimetypes
 import random
 import threading
 import webbrowser
@@ -10,6 +11,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import urlparse
 
 from .actions import REST_ACTION_INDEX, decode_slot_action, legal_indices
 from .agents import HeuristicBot, RLAgent, RandomAgent
@@ -23,6 +25,7 @@ from .tournament import Tournament
 ROOT_DIR = Path(__file__).resolve().parent.parent
 MODELS_DIR = ROOT_DIR / "models"
 INDEX_HTML_PATH = ROOT_DIR / "web" / "index.html"
+WEB_DIST_DIR = ROOT_DIR / "web" / "dist"
 
 
 def _find_model(tier: str) -> Optional[Path]:
@@ -254,7 +257,7 @@ class WebGameSession:
             res = self.battle.step_round(human_acts, opp_acts) if side == 0 else self.battle.step_round(opp_acts, human_acts)
             self.battle_log.append({
                 "round": res.round_number,
-                "events": [{"kind": ev.kind, "side": ev.side, "message": ev.message} for ev in res.events],
+                "events": [{"kind": ev.kind, "side": ev.side, "message": ev.message, "data": ev.data or {}} for ev in res.events],
             })
 
             if res.done:
@@ -308,6 +311,7 @@ class WebGameSession:
         payload: Dict[str, Any] = {
             "screen": self.screen,
             "mode": self.mode,
+            "type_chart": self.data.type_chart,
             "catalog": _serialize_catalog(self.data),
             "player_names": list(self.player_names),
             "config": {
@@ -317,6 +321,9 @@ class WebGameSession:
                 "acting_regen": self.data.config.stamina.acting_regen,
                 "sleep_regen": self.data.config.stamina.sleep_regen,
                 "rest_regen": self.data.config.stamina.rest_regen,
+                "coef_base": self.data.config.stamina.coef_base,
+                "coef_divisor": self.data.config.stamina.coef_divisor,
+                "shield_multiplier": self.data.config.battle.shield_multiplier,
             },
             "models": models_status,
         }
@@ -421,7 +428,8 @@ class WebGameSession:
 
 def create_server(host: str = "127.0.0.1", port: int = 8000) -> ThreadingHTTPServer:
     session = WebGameSession()
-    html_bytes = INDEX_HTML_PATH.read_bytes()
+    dist_root = WEB_DIST_DIR.resolve()
+    use_dist = (dist_root / "index.html").exists()
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
@@ -436,22 +444,36 @@ def create_server(host: str = "127.0.0.1", port: int = 8000) -> ThreadingHTTPSer
             self.end_headers()
             self.wfile.write(raw)
 
+        def _send_file(self, path: Path, content_type: Optional[str] = None) -> None:
+            raw = path.read_bytes()
+            ctype = content_type or mimetypes.guess_type(str(path))[0] or "application/octet-stream"
+            if ctype.startswith("text/") or ctype in ("application/javascript", "application/json"):
+                ctype = f"{ctype}; charset=utf-8"
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(raw)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(raw)
+
         def _read_json(self) -> Dict[str, Any]:
             length = int(self.headers.get("Content-Length", "0"))
             return json.loads(self.rfile.read(length).decode("utf-8")) if length else {}
 
         def do_GET(self) -> None:
-            if self.path in ("/", "/index.html"):
-                self.send_response(HTTPStatus.OK)
-                self.send_header("Content-Type", "text/html; charset=utf-8")
-                self.send_header("Content-Length", str(len(html_bytes)))
-                self.send_header("Cache-Control", "no-store")
-                self.end_headers()
-                self.wfile.write(html_bytes)
-                return
-            if self.path == "/api/state":
+            req_path = urlparse(self.path).path
+            if req_path == "/api/state":
                 self._send_json(session.get_state())
                 return
+            if req_path in ("/", "/index.html"):
+                target = (dist_root / "index.html") if use_dist else INDEX_HTML_PATH
+                self._send_file(target, "text/html")
+                return
+            if use_dist:
+                candidate = (dist_root / req_path.lstrip("/")).resolve()
+                if str(candidate).startswith(str(dist_root)) and candidate.is_file():
+                    self._send_file(candidate)
+                    return
             self._send_json({"error": "Not found"}, status=HTTPStatus.NOT_FOUND)
 
         def do_POST(self) -> None:
