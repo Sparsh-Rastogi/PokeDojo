@@ -41,21 +41,30 @@ def main() -> None:
     engine = GameEngine(data, rng=rng)
 
     roster = [
-        RandomAgent("Random (P1)"),
-        HeuristicBot("Heuristic (P2)"),
-        _load_tier("low", "RL-Low (P3)"),
-        _load_tier("medium", "RL-Medium (P4)"),
-        _load_tier("large", "RL-Large (P5)"),
+        RandomAgent("Random"),
+        HeuristicBot("Heuristic"),
+        _load_tier("low", "RL-Low"),
+        _load_tier("medium", "RL-Medium"),
+        _load_tier("large", "RL-Large"),
     ]
+    bc_path = MODELS_DIR / "rl_bitconjurer.pt"
+    if bc_path.exists():
+        try:
+            from pokedojo.agents.bitconjurer_agent import BitConjurerAgent
+            roster.append(BitConjurerAgent("RL-BitConjurer", bc_path, deterministic=True))
+        except ImportError:
+            pass
 
     champ_counts = defaultdict(int)
+    appear_counts = defaultdict(int)
     points_sum = defaultdict(float)
     seat_champ = defaultdict(int)
     pick_counts = defaultdict(int)
+    n_seats = data.config.draft.num_players
 
     for _ in range(args.tournaments):
-        # Shuffle draft seat order so seat bias doesn't confound tier strength.
-        seat_perm = list(range(5))
+        # Sample 5 bots from the roster (if >5) and shuffle draft seat order so seat bias doesn't confound strength.
+        seat_perm = rng.sample(range(len(roster)), n_seats)
         rng.shuffle(seat_perm)
         seated_agents = [roster[i] for i in seat_perm]
 
@@ -63,6 +72,7 @@ def main() -> None:
         for s in standings:
             orig_idx = seat_perm[s.player_id]
             name = roster[orig_idx].name
+            appear_counts[name] += 1
             points_sum[name] += s.points
             if s.rank == 1:
                 champ_counts[name] += 1
@@ -71,14 +81,15 @@ def main() -> None:
         for _, pid in draft.pick_history:
             pick_counts[pid] += 1
 
-    print(f"\n=== TOURNAMENT EVALUATION ({args.tournaments} randomized-seat tournaments) ===")
-    print(f"{'Agent':<18} {'Backend':<16} {'AvgPts':>7} {'Champ%':>8}")
-    print("-" * 54)
+    print(f"\n=== TOURNAMENT EVALUATION ({args.tournaments} randomized-seat {n_seats}-player tournaments) ===")
+    print(f"{'Agent':<18} {'Backend':<16} {'Apps':>5} {'AvgPts':>7} {'Champ%':>8}")
+    print("-" * 60)
     for a in roster:
-        backend = a.backend if isinstance(a, RLAgent) else "builtin"
-        avg_pts = points_sum[a.name] / args.tournaments
-        champ_pct = champ_counts[a.name] / args.tournaments * 100.0
-        print(f"{a.name:<18} {backend:<16} {avg_pts:>7.2f} {champ_pct:>7.1f}%")
+        backend = getattr(a, "backend", "builtin")
+        apps = max(1, appear_counts[a.name])
+        avg_pts = points_sum[a.name] / apps
+        champ_pct = champ_counts[a.name] / apps * 100.0
+        print(f"{a.name:<18} {backend:<16} {appear_counts[a.name]:>5d} {avg_pts:>7.2f} {champ_pct:>7.1f}%")
 
     print("\n=== CHAMPIONSHIP RATE BY DRAFT SEAT ===")
     for seat in range(5):
