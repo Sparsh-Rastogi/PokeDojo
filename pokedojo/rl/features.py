@@ -9,7 +9,7 @@ from ..battle import Battle
 from ..draft import DraftManager
 
 STATE_FEAT_DIM = 14
-ACTION_FEAT_DIM = 24
+ACTION_FEAT_DIM = 25
 DRAFT_FEAT_DIM = 14
 
 
@@ -64,6 +64,10 @@ def extract_action_features(
         f[0] = 1.0
         f[1] = max(0.0, 1.0 - actor_st_ratio)
         f[2] = 1.0 if actor_st_ratio < 0.35 else 0.0
+        living_opp_list = [p for p in opp_team if p.alive]
+        if living_opp_list:
+            avg_opp_speed = sum(p.speed for p in living_opp_list) / len(living_opp_list)
+            f[24] = max(0.0, min(1.0, (actor.speed - avg_opp_speed) / 65.0))
         return f
 
     act = decode_slot_action(action_index, actor_slot)

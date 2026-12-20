@@ -45,9 +45,17 @@ class TestDataAndTypes(unittest.TestCase):
         self.assertEqual(self.data.get_pokemon(18).moves[1].type, "Fighting")  # Chimchar Mach Punch
 
     def test_type_chart_precedence(self) -> None:
+        # 12x12 matrix matches type_chart and preserves Ghost > Ghost = 1.5x.
+        self.assertEqual(len(self.data.type_matrix), 12)
+        for row in self.data.type_matrix:
+            self.assertEqual(len(row), 12)
         self.assertEqual(self.data.type_modifier("Ghost", "Ghost"), 1.5)
         self.assertEqual(self.data.type_modifier("Psychic", "Ghost"), 0.5)
         self.assertEqual(self.data.type_modifier("Normal", "Ground"), 1.0)
+        # Sleep duration is 2 rounds; Pidgey stamina costs reduced to 5/10/17.
+        self.assertEqual(self.data.get_pokemon(15).moves[1].effects["sleep"]["duration"], 2)
+        self.assertEqual(self.data.get_pokemon(16).moves[1].effects["sleep"]["duration"], 2)
+        self.assertEqual([m.stamina_cost for m in self.data.get_pokemon(6).moves], [5, 10, 17])
 
 
 class TestActionsAndMasking(unittest.TestCase):
@@ -142,9 +150,31 @@ class TestBattleMechanics(unittest.TestCase):
             [Action.rest(0), Action.rest(1), Action.rest(2)],
         )
         # 3 Tackle hits each scaled by 0.65
-        expected_each = max(1, round(21 * 0.65))
+        tackle_dmg = b3.teams[0][0].moves[0].base_damage
+        expected_each = max(1, round(tackle_dmg * 0.65))
         self.assertEqual(r3.hp_removed_by_side[1], expected_each * 3)
         self.assertLess(r3.hp_removed_by_side[1], single_dmg * 3)
+
+    def test_rest_dodge_multiplier(self) -> None:
+        class FixedRng(random.Random):
+            def random(self): return 0.99
+            def uniform(self, a, b): return 1.0
+
+        # Snorlax (spd 40) attacks resting Abra (spd 105) -> diff = +65 -> dodge reduces dmg.
+        b_fast = Battle.from_ids(self.data, [11, 1, 2], [10, 1, 2], rng=FixedRng())
+        tackle_dmg = b_fast.teams[0][0].moves[0].base_damage
+        dodge_mod = self.data.config.battle.rest_dodge_multiplier(40, 105)
+        self.assertLess(dodge_mod, 1.0)
+        res = b_fast.step_round(
+            [Action.use_move(0, 0, 0), Action.rest(1), Action.rest(2)],
+            [Action.rest(0), Action.rest(1), Action.rest(2)],
+        )
+        self.assertEqual(res.hp_removed_by_side[1], max(1, round(tackle_dmg * dodge_mod)))
+        self.assertTrue(any("dodge" in ev.message for ev in res.events))
+
+        # Slower resting defender clamped at 1.0x (no extra dmg penalty).
+        self.assertEqual(self.data.config.battle.rest_dodge_multiplier(105, 40), 1.0)
+        self.assertEqual(self.data.config.battle.rest_dodge_multiplier(80, 80), 1.0)
 
     def test_sleep_burn_wakes_poison_does_not(self) -> None:
         # Chikorita Poison Powder (pure status) must poison AND NOT wake a sleeping target.
@@ -172,11 +202,12 @@ class TestBattleMechanics(unittest.TestCase):
 
         # Slow Cubone (68 spd) Protect vs fast Abra (105 spd) Psychic!
         b = Battle.from_ids(self.data, [19, 1, 2], [10, 1, 2], rng=FixedRng())
+        psychic_dmg = b.teams[1][0].moves[2].base_damage
         res = b.step_round(
             [Action.use_move(0, 2, 0), Action.rest(1), Action.rest(2)],  # Protect
-            [Action.use_move(0, 2, 0), Action.rest(1), Action.rest(2)],  # Psychic (59 dmg)
+            [Action.use_move(0, 2, 0), Action.rest(1), Action.rest(2)],  # Psychic
         )
-        self.assertEqual(res.hp_removed_by_side[0], round(59 * 0.5))
+        self.assertEqual(res.hp_removed_by_side[0], round(psychic_dmg * 0.5))
         self.assertIsNone(b.teams[0][0].shield)  # Expires at end of round
 
     def test_dead_target_fizzles(self) -> None:

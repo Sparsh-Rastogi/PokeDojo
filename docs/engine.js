@@ -23,7 +23,17 @@
 
   function buildGameData(pokemonJson, configJson) {
     const types = pokemonJson.types.slice();
+    const typeToId = {};
+    types.forEach((name, idx) => { typeToId[name] = idx; });
     const typeChart = pokemonJson.type_chart;
+    const typeMatrix = pokemonJson.type_matrix || types.map((atk) =>
+      types.map((dfn) => {
+        const entry = typeChart[atk];
+        if (entry && entry.super_effective.includes(dfn)) return 1.5;
+        if (entry && entry.not_very_effective.includes(dfn)) return 0.5;
+        return 1.0;
+      })
+    );
     const pokemon = pokemonJson.pokemon
       .slice()
       .sort((a, b) => a.id - b.id)
@@ -64,12 +74,24 @@
         variance_min: 0.9, variance_max: 1.1,
         type_super_effective: 1.5, type_neutral: 1.0, type_not_very_effective: 0.5,
         shield_multiplier: 0.5,
+        rest_dodge_base: 0.0,
+        rest_dodge_speed_factor: 0.006,
+        rest_dodge_min: 0.55,
+        rest_dodge_max: 1.0,
         ...btRaw,
         focus_fire_multipliers: ff,
         focusMultiplier(count) {
           if (count <= 1) return ff[0];
           if (count === 2) return ff[1];
           return ff[2];
+        },
+        restDodgeMultiplier(atkSpeed, defSpeed) {
+          const base = Number(this.rest_dodge_base ?? 0.0);
+          const factor = Number(this.rest_dodge_speed_factor ?? 0.006);
+          const lo = Number(this.rest_dodge_min ?? 0.55);
+          const hi = Number(this.rest_dodge_max ?? 1.0);
+          const raw = 1.0 - base - factor * (defSpeed - atkSpeed);
+          return Math.max(lo, Math.min(hi, raw));
         },
       },
       draft: {
@@ -85,17 +107,18 @@
 
     return {
       types,
+      typeToId,
       typeChart,
+      typeMatrix,
       pokemon,
       pokemonById,
       poolSize: pokemon.length,
       config: cfg,
       typeModifier(atkType, defType) {
-        const entry = typeChart[atkType];
-        if (!entry) return cfg.battle.type_neutral;
-        if (entry.super_effective.includes(defType)) return cfg.battle.type_super_effective;
-        if (entry.not_very_effective.includes(defType)) return cfg.battle.type_not_very_effective;
-        return cfg.battle.type_neutral;
+        const i = typeToId[atkType];
+        const j = typeToId[defType];
+        if (i === undefined || j === undefined) return cfg.battle.type_neutral;
+        return typeMatrix[i][j];
       },
       weaknessesOf(defType) {
         return Object.keys(typeChart).filter((atk) => typeChart[atk].super_effective.includes(defType));
@@ -279,6 +302,10 @@
         this.teams[0].map((p) => p.hp > 0 && p.sleep_turns > 0),
         this.teams[1].map((p) => p.hp > 0 && p.sleep_turns > 0),
       ];
+      const restingThisRound = [
+        this.teams[0].map((p, s) => p.hp > 0 && !sleptAtStart[0][s] && queued[0][s].isRest),
+        this.teams[1].map((p, s) => p.hp > 0 && !sleptAtStart[1][s] && queued[1][s].isRest),
+      ];
 
       // Focus-fire counts across ALL queued attacks (single + AoE).
       const targetAttackCount = {};
@@ -372,7 +399,7 @@
               if (target.sleep_turns > 0) {
                 events.push({ kind: "status", side: opp, message: `${target.name} is already asleep!` });
               } else {
-                const dur = move.effects.sleep.duration || 3;
+                const dur = move.effects.sleep.duration || 2;
                 target.sleep_turns = dur;
                 events.push({ kind: "status", side: opp, message: `${actor.name} used ${move.name} — ${target.name} fell asleep (${dur}r)!` });
               }
@@ -384,7 +411,7 @@
             }
           }
         } else {
-          this._resolveAttack(side, actor, move, act.targetSlot, preSt, targetAttackCount, events);
+          this._resolveAttack(side, actor, move, act.targetSlot, preSt, targetAttackCount, restingThisRound, events);
         }
       }
 
@@ -474,7 +501,7 @@
       return { round_number: this.roundNumber, events, done: this.done, winner: this.winner, is_draw: this.isDraw };
     }
 
-    _resolveAttack(side, actor, move, targetSlot, preStamina, targetAttackCount, events) {
+    _resolveAttack(side, actor, move, targetSlot, preStamina, targetAttackCount, restingThisRound, events) {
       const opp = 1 - side;
       const pairs = move.isAoE
         ? this.teams[opp].map((p, s) => [s, p]).filter(([, p]) => p.hp > 0)
@@ -498,7 +525,10 @@
         const variance = btCfg.variance_min + this.rng() * (btCfg.variance_max - btCfg.variance_min);
         const focusMod = btCfg.focusMultiplier(targetAttackCount[`${opp},${tSlot}`] || 1);
         const shieldMod = target.shield !== null ? target.shield.damage_multiplier : 1.0;
-        const dmg = Math.max(1, Math.round(move.base_damage * typeMod * critMod * variance * burnMult * stamCoef * focusMod * shieldMod));
+        const dodgeMod = restingThisRound[opp][tSlot]
+          ? btCfg.restDodgeMultiplier(actor.speed, target.speed)
+          : 1.0;
+        const dmg = Math.max(1, Math.round(move.base_damage * typeMod * critMod * variance * burnMult * stamCoef * focusMod * shieldMod * dodgeMod));
         const removed = Math.min(target.hp, dmg);
         target.hp -= removed;
         totalRemoved += removed;
@@ -508,6 +538,7 @@
         else if (typeMod < 0.99) tags.push("NVE");
         if (isCrit) tags.push("CRIT");
         if (shieldMod < 0.99) tags.push("shielded");
+        if (dodgeMod < 0.99) tags.push(`dodge ×${dodgeMod.toFixed(2)}`);
         if (focusMod < 0.99) tags.push(`focus ×${focusMod.toFixed(2)}`);
         events.push({
           kind: "move", side,
@@ -841,13 +872,18 @@
   }
 
   function extractActionFeatures(battle, side, actorSlot, actionIndex) {
-    const f = new Array(24).fill(0);
+    const f = new Array(25).fill(0);
     const own = battle.teams[side], opp = battle.teams[1 - side];
     const actor = own[actorSlot];
     const maxSt = Math.max(1, battle.cfg.stamina.max);
     const stRatio = actor.stamina / maxSt;
     if (actionIndex === REST_ACTION_INDEX) {
       f[0] = 1; f[1] = Math.max(0, 1 - stRatio); f[2] = stRatio < 0.35 ? 1 : 0;
+      const livOppList = opp.filter((p) => p.hp > 0);
+      if (livOppList.length) {
+        const avgOppSpeed = livOppList.reduce((a, p) => a + p.speed, 0) / livOppList.length;
+        f[24] = Math.max(0, Math.min(1, (actor.speed - avgOppSpeed) / 65));
+      }
       return f;
     }
     const act = decodeSlotAction(actionIndex, actorSlot);
@@ -939,7 +975,7 @@
       this.name = name;
       this.policy = policyJson;
       this.deterministic = deterministic;
-      this.compatible = Boolean(policyJson && policyJson.format === A2C_FORMAT);
+      this.compatible = Boolean(policyJson && policyJson.format === A2C_FORMAT && policyJson.w_battle && policyJson.w_battle.length === 25);
     }
     _sampleScores(valid, scores, rng) {
       let maxS = -Infinity; for (const s of scores) if (s > maxS) maxS = s;
@@ -1048,7 +1084,7 @@
   }
 
   function _bcExtractWorkerActionFeats(battle, side, actorSlot, idx, plan) {
-    const base = extractActionFeatures(battle, side, actorSlot, idx);
+    const base = extractActionFeatures(battle, side, actorSlot, idx).slice(0, 24);
     if (idx === REST_ACTION_INDEX) return base.concat([0, 0, 0, 0, 0]);
     const act = decodeSlotAction(idx, actorSlot);
     const own = battle.teams[side], opp = battle.teams[1 - side];

@@ -11,6 +11,7 @@ from ..battle import Battle
 from ..draft import DraftManager
 from ..engine import encode_draft_observation, encode_slot_observation
 from ..models import Action
+from ..rl.features import ACTION_FEAT_DIM
 from ..rl.pure_rl import CHECKPOINT_FORMAT, MaskedPolicy
 from .base import BaseAgent
 from .random_agent import RandomAgent
@@ -36,7 +37,7 @@ class RLAgent(BaseAgent):
         if self.model_path is not None and self.model_path.exists():
             if self.model_path.suffix == ".json":
                 pol = MaskedPolicy.load(self.model_path)
-                if pol.format == CHECKPOINT_FORMAT:
+                if pol.format == CHECKPOINT_FORMAT and len(pol.w_battle) == ACTION_FEAT_DIM:
                     self.policy = pol
                     self.backend = "pure_a2c"
                 else:

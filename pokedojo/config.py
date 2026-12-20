@@ -37,6 +37,10 @@ class BattleConfig:
     type_not_very_effective: float = 0.5
     focus_fire_multipliers: Tuple[float, float, float] = (1.0, 0.85, 0.65)
     shield_multiplier: float = 0.5
+    rest_dodge_base: float = 0.0
+    rest_dodge_speed_factor: float = 0.006
+    rest_dodge_min: float = 0.55
+    rest_dodge_max: float = 1.0
 
     def focus_multiplier(self, attacker_count: int) -> float:
         if attacker_count <= 1:
@@ -44,6 +48,10 @@ class BattleConfig:
         if attacker_count == 2:
             return self.focus_fire_multipliers[1]
         return self.focus_fire_multipliers[2]
+
+    def rest_dodge_multiplier(self, attacker_speed: int, defender_speed: int) -> float:
+        raw = 1.0 - self.rest_dodge_base - self.rest_dodge_speed_factor * (defender_speed - attacker_speed)
+        return max(self.rest_dodge_min, min(self.rest_dodge_max, raw))
 
 
 @dataclass(frozen=True)
@@ -84,20 +92,18 @@ class GameData:
     types: Tuple[str, ...]
     type_to_id: Dict[str, int]
     type_chart: Dict[str, Dict[str, Tuple[str, ...]]]
+    type_matrix: Tuple[Tuple[float, ...], ...]
     pokemon: Tuple[PokemonTemplate, ...]
     pokemon_by_id: Dict[int, PokemonTemplate]
     pokemon_by_slug: Dict[str, PokemonTemplate]
     config: GameConfig
 
     def type_modifier(self, attack_type: str, defend_type: str) -> float:
-        entry = self.type_chart.get(attack_type)
-        if not entry:
+        i = self.type_to_id.get(attack_type)
+        j = self.type_to_id.get(defend_type)
+        if i is None or j is None:
             return self.config.battle.type_neutral
-        if defend_type in entry["super_effective"]:
-            return self.config.battle.type_super_effective
-        if defend_type in entry["not_very_effective"]:
-            return self.config.battle.type_not_very_effective
-        return self.config.battle.type_neutral
+        return self.type_matrix[i][j]
 
     def weaknesses_of(self, defend_type: str) -> List[str]:
         return [
@@ -162,6 +168,10 @@ def load_config(path: Optional[Path] = None) -> GameConfig:
             type_not_very_effective=float(bt.get("type_not_very_effective", 0.5)),
             focus_fire_multipliers=ff_tuple,
             shield_multiplier=float(bt.get("shield_multiplier", 0.5)),
+            rest_dodge_base=float(bt.get("rest_dodge_base", 0.0)),
+            rest_dodge_speed_factor=float(bt.get("rest_dodge_speed_factor", 0.006)),
+            rest_dodge_min=float(bt.get("rest_dodge_min", 0.55)),
+            rest_dodge_max=float(bt.get("rest_dodge_max", 1.0)),
         ),
         draft=DraftConfig(
             team_size=int(dr.get("team_size", 3)),
@@ -205,6 +215,18 @@ def load_game_data(
         }
         for t, entry in raw["type_chart"].items()
     }
+    if "type_matrix" in raw:
+        type_matrix = tuple(tuple(float(v) for v in row) for row in raw["type_matrix"])
+    else:
+        type_matrix = tuple(
+            tuple(
+                config.battle.type_super_effective if dfn in type_chart[atk]["super_effective"]
+                else (config.battle.type_not_very_effective if dfn in type_chart[atk]["not_very_effective"]
+                      else config.battle.type_neutral)
+                for dfn in types
+            )
+            for atk in types
+        )
 
     pokemon_list: List[PokemonTemplate] = []
     for entry in raw["pokemon"]:
@@ -248,6 +270,7 @@ def load_game_data(
         types=types,
         type_to_id=type_to_id,
         type_chart=type_chart,
+        type_matrix=type_matrix,
         pokemon=pokemon_tuple,
         pokemon_by_id={p.id: p for p in pokemon_tuple},
         pokemon_by_slug={p.slug: p for p in pokemon_tuple},

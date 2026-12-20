@@ -110,7 +110,7 @@
       const b = [];
       if (m.category === "heal") b.push(`+${m.heal_amount} HP`);
       else if (m.category === "shield") b.push("Shield 1r");
-      else if (m.category === "status") b.push(m.effects.sleep ? "Sleep 3r" : `Poison ${m.effects.poison.dot_damage}/r`);
+      else if (m.category === "status") b.push(m.effects.sleep ? `Sleep ${m.effects.sleep.duration}r` : `Poison ${m.effects.poison.dot_damage}/r`);
       else if (m.category === "aoe_attack") b.push(`${m.base_damage} AoE`);
       else b.push(`${m.base_damage} dmg`);
       b.push(m.type, `${m.stamina_cost} stm`);

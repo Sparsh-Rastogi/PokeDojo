@@ -23,7 +23,7 @@ export function getMoveSummaryPill(move) {
   if (move.category === 'heal') return `+${move.heal_amount} HP`;
   if (move.category === 'shield') return '½ DMG 1R';
   if (move.category === 'status') {
-    if (move.effects?.sleep) return `SLP ${move.effects.sleep.duration || 3}R`;
+    if (move.effects?.sleep) return `SLP ${move.effects.sleep.duration || 2}R`;
     if (move.effects?.poison) return `PSN ${move.effects.poison.dot_damage}/R`;
     return 'STATUS';
   }
@@ -117,7 +117,7 @@ export function buildMoveDetails(move, { config, typeChart, actor = null, target
     effectsList.push(`Applies POISON (${fx.poison.duration}r): ${fx.poison.dot_damage} DoT/round at round end. Does NOT wake sleeping targets.`);
   }
   if (fx.sleep) {
-    const dur = fx.sleep.duration ?? 3;
+    const dur = fx.sleep.duration ?? 2;
     effectsList.push(`Applies SLEEP (${dur}r): target skips turns (+${config?.sleep_regen ?? 10} STM/r). Wakes immediately if hit by a direct attack or burn DoT.`);
   }
   if (fx.lifesteal_ratio) {

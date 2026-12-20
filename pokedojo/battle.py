@@ -140,10 +140,14 @@ class Battle:
             ["idle"] * self.team_size,
         ]
 
-        # Mark Pokemon that start the round asleep so they skip & get sleep_regen.
+        # Mark Pokemon that start the round asleep or queued Rest (eligible for dodge multiplier).
         slept_at_start: List[List[bool]] = [
             [p.alive and p.sleeping for p in self.teams[0]],
             [p.alive and p.sleeping for p in self.teams[1]],
+        ]
+        resting_this_round: List[List[bool]] = [
+            [self.teams[0][s].alive and not slept_at_start[0][s] and queued[0][s].is_rest for s in range(self.team_size)],
+            [self.teams[1][s].alive and not slept_at_start[1][s] and queued[1][s].is_rest for s in range(self.team_size)],
         ]
 
         # Count queued attacks (single + AoE) per defender for focus-fire scaling.
@@ -232,7 +236,7 @@ class Battle:
             else:
                 self._resolve_attack(
                     side, actor, move, act.target_slot, pre_stamina,
-                    target_attack_count, events, hp_removed, healed,
+                    target_attack_count, resting_this_round, events, hp_removed, healed,
                 )
 
         for side, slot in rest_entries:
@@ -488,7 +492,7 @@ class Battle:
                     )
                 )
             else:
-                dur = int(move.effects["sleep"].get("duration", 3))
+                dur = int(move.effects["sleep"].get("duration", 2))
                 target.sleep_turns = dur
                 events.append(
                     RoundEvent(
@@ -521,6 +525,7 @@ class Battle:
         target_slot: int,
         pre_stamina: int,
         target_attack_count: Dict[Tuple[int, int], int],
+        resting_this_round: List[List[bool]],
         events: List[RoundEvent],
         hp_removed: List[int],
         healed: List[int],
@@ -558,6 +563,11 @@ class Battle:
             focus_count = target_attack_count.get((opp, t_slot), 1)
             focus_mod = bt_cfg.focus_multiplier(focus_count)
             shield_mod = target.shield.damage_multiplier if target.shield is not None else 1.0
+            dodge_mod = (
+                bt_cfg.rest_dodge_multiplier(actor.speed, target.speed)
+                if resting_this_round[opp][t_slot]
+                else 1.0
+            )
 
             raw_dmg = (
                 move.base_damage
@@ -568,6 +578,7 @@ class Battle:
                 * stamina_coef
                 * focus_mod
                 * shield_mod
+                * dodge_mod
             )
             damage = max(1, round(raw_dmg))
             removed = min(target.hp, damage)
@@ -584,6 +595,8 @@ class Battle:
                 tags.append("CRIT")
             if shield_mod < 0.99:
                 tags.append("shielded")
+            if dodge_mod < 0.99:
+                tags.append(f"dodge ×{dodge_mod:.2f}")
             if focus_mod < 0.99:
                 tags.append(f"focus ×{focus_mod:.2f}")
             tag = f" ({', '.join(tags)})" if tags else ""

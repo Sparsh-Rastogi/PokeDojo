@@ -78,7 +78,12 @@ class HumanCLIAgent(BaseAgent):
                 elif move.is_status:
                     enemy = opp_team[act.target_slot]
                     tgt_str = enemy.name
-                    info = "Sleep 3r"
+                    if "sleep" in move.effects:
+                        info = f"Sleep {move.effects['sleep'].get('duration', 2)}r"
+                    elif "poison" in move.effects:
+                        info = f"Poison {move.effects['poison'].get('dot_damage', 0)}/r"
+                    else:
+                        info = "Status"
                 else:
                     enemy = opp_team[act.target_slot]
                     tmod = battle.data.type_modifier(move.type, enemy.type)
