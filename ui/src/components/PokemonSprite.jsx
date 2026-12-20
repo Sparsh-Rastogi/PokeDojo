@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { getSpriteUrl, getFallbackPixels } from '../data/sprites.js';
+import { getSpriteUrl, getFallbackPixels, getPortraitTransform } from '../data/sprites.js';
 
 function PixelFallback({ type, size }) {
   const { main, shade, light } = getFallbackPixels(type);
@@ -36,9 +36,13 @@ export default function PokemonSprite({
   fainted = false,
   className = '',
   idle = true,
+  portrait = false,
 }) {
   const [failed, setFailed] = useState(false);
   const url = getSpriteUrl(name, { back });
+  const imgStyle = portrait
+    ? { transform: getPortraitTransform(name), transformOrigin: 'center center' }
+    : undefined;
 
   useEffect(() => {
     setFailed(false);
@@ -47,7 +51,7 @@ export default function PokemonSprite({
   if (!url || failed) {
     return (
       <div
-        className={`sprite-wrap ${idle && !fainted ? 'sprite-idle' : ''} ${fainted ? 'sprite-fainted' : ''} ${className}`}
+        className={`sprite-wrap ${portrait ? 'portrait-wrap' : ''} ${idle && !fainted && !portrait ? 'sprite-idle' : ''} ${fainted ? 'sprite-fainted' : ''} ${className}`}
         style={{ width: size, height: size }}
       >
         <PixelFallback type={type} size={Math.round(size * 0.72)} />
@@ -57,7 +61,7 @@ export default function PokemonSprite({
 
   return (
     <div
-      className={`sprite-wrap ${idle && !fainted ? 'sprite-idle' : ''} ${fainted ? 'sprite-fainted' : ''} ${className}`}
+      className={`sprite-wrap ${portrait ? 'portrait-wrap' : ''} ${idle && !fainted && !portrait ? 'sprite-idle' : ''} ${fainted ? 'sprite-fainted' : ''} ${className}`}
       style={{ width: size, height: size }}
     >
       <img
@@ -66,7 +70,8 @@ export default function PokemonSprite({
         width={size}
         height={size}
         draggable="false"
-        className="pixel-sprite"
+        style={imgStyle}
+        className={`pixel-sprite ${portrait ? 'portrait-sprite' : ''}`}
         onError={() => setFailed(true)}
       />
     </div>

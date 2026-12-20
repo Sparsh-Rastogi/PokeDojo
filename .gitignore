@@ -9,3 +9,11 @@ pnpm-debug.log*
 # Editor / IDE settings
 .vscode/
 
+# Python virtual environments & bytecode cache
+.venv/
+venv/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+
+

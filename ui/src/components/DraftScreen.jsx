@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import PokemonSprite from './PokemonSprite.jsx';
 import TypeBadge from './TypeBadge.jsx';
 import { getMoveSummaryPill } from '../data/moveInfo.js';
+import { getTypeMeta } from '../data/sprites.js';
 import { sfx } from '../engine/sfx.js';
 
 export default function DraftScreen({ state, onPick, onShowMoveInfo, loading }) {
@@ -65,7 +66,7 @@ export default function DraftScreen({ state, onPick, onShowMoveInfo, loading }) 
                   const mon = team[i] !== undefined ? byId[team[i]] : null;
                   return mon ? (
                     <div key={i} className="rs-mon filled" title={mon.name}>
-                      <PokemonSprite name={mon.name} type={mon.type} size={34} idle={false} />
+                      <PokemonSprite name={mon.name} type={mon.type} size={36} idle={false} portrait />
                     </div>
                   ) : (
                     <div key={i} className="rs-mon empty">
@@ -101,6 +102,7 @@ export default function DraftScreen({ state, onPick, onShowMoveInfo, loading }) 
           const canPick = !taken && myTurn && !loading;
           const hpBar = Math.round((p.hp / 265) * 100);
           const spdBar = Math.round((p.speed / 105) * 100);
+          const typeMeta = getTypeMeta(p.type);
 
           return (
             <div
@@ -108,8 +110,13 @@ export default function DraftScreen({ state, onPick, onShowMoveInfo, loading }) 
               className={`px-panel poke-card ${taken ? 'taken' : ''} ${canPick ? 'pickable' : ''}`}
             >
               <div className="pc-top">
-                <div className="pc-sprite-box">
-                  <PokemonSprite name={p.name} type={p.type} size={62} fainted={taken} idle={canPick} />
+                <div
+                  className="pc-sprite-box portrait-box"
+                  style={{
+                    background: `radial-gradient(circle at 50% 45%, #fffdf4 0%, ${typeMeta.soft} 100%)`,
+                  }}
+                >
+                  <PokemonSprite name={p.name} type={p.type} size={76} fainted={taken} idle={false} portrait />
                 </div>
                 <div className="pc-ident">
                   <div className="pc-name-row">

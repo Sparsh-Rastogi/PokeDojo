@@ -82,6 +82,38 @@ export function getTypeMeta(type) {
   return TYPE_META[type] || TYPE_META.Normal;
 }
 
+// Close-up face / upper-body crop settings for the Draft screen ONLY.
+// Tuned for PokeAPI 96x96 front sprites (scale + translate % of sprite size).
+const DRAFT_PORTRAIT_FOCUS = {
+  charmander: { scale: 2.35, x: 0, y: 8 },
+  squirtle: { scale: 2.35, x: 2, y: 10 },
+  bulbasaur: { scale: 2.35, x: 0, y: 10 },
+  pikachu: { scale: 2.15, x: 4, y: 15 },
+  koffing: { scale: 2.0, x: 6, y: 4 },
+  geodude: { scale: 2.15, x: 0, y: 2 },
+  pidgey: { scale: 2.35, x: 2, y: 12 },
+  onix: { scale: 1.9, x: 14, y: 10 },
+  machop: { scale: 2.3, x: 0, y: 14 },
+  gastly: { scale: 1.95, x: -4, y: 2 },
+  abra: { scale: 2.25, x: 2, y: 10 },
+  snorlax: { scale: 2.15, x: 0, y: 8 },
+  vulpix: { scale: 2.25, x: 4, y: 10 },
+  staryu: { scale: 2.05, x: 0, y: 4 },
+  froakie: { scale: 2.35, x: 0, y: 12 },
+  chikorita: { scale: 2.35, x: 2, y: 10 },
+  jigglypuff: { scale: 2.25, x: 0, y: 6 },
+  voltorb: { scale: 2.25, x: 0, y: 0 },
+  chimchar: { scale: 2.25, x: 0, y: 4 },
+  cubone: { scale: 2.3, x: 2, y: 10 },
+  riolu: { scale: 2.3, x: 2, y: 8 },
+};
+
+export function getPortraitTransform(nameOrSlug) {
+  const key = String(nameOrSlug || '').toLowerCase();
+  const cfg = DRAFT_PORTRAIT_FOCUS[key] || { scale: 2.2, x: 0, y: 10 };
+  return `scale(${cfg.scale}) translate(${cfg.x}%, ${cfg.y}%)`;
+}
+
 // Offline pixel-mon SVG silhouette fallback colors (12x12 pixel grid)
 export function getFallbackPixels(type) {
   const meta = getTypeMeta(type);
