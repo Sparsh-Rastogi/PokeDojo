@@ -229,11 +229,11 @@
           "category": "heal",
           "target": "ally",
           "base_damage": 0,
-          "heal_amount": 52,
-          "stamina_cost": 28,
+          "heal_amount": 38,
+          "stamina_cost": 32,
           "cooldown": 3,
           "effects": {},
-          "description": "Restores 52 HP to self or ally (unaffected by stamina scaling)."
+          "description": "Restores 38 HP to self or ally (unaffected by stamina scaling)."
         }
       ]
     },
